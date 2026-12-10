@@ -4,15 +4,14 @@ Proyecto Google: **LA Monthly Operations Report**
 URL editor: https://script.google.com/home/projects/18MEM4lDFyN7Rf7DJHmRMMN3BJy94Hy-HxtbW0C5d7na5cQAjgQhUZ7sT/edit  
 Fuente en Git: carpeta `apps-script/` de este repositorio.
 
-## Mapa de archivos
+## Mapa de archivos (paquete único)
 
 | Archivo en Git | Nombre en Apps Script | Rol |
 |---|---|---|
-| `Code.gs` | `Code.gs` (o el `.gs` principal) | Config ServiceNow, queries, campos, sync a Sheets, SLA_Resumen |
-| `Dashboard.gs` | archivo script `Dashboard` | `doGet`, `getSummaryData`, `testSummaryData` |
-| `Index.html` | archivo HTML `Index` | UI del Summary |
+| `Code.gs` | **único** archivo `.gs` | Config/queries/campos, sync a Sheets, SLA_Resumen, **y** `doGet` + KPIs del Summary |
+| `Index.html` | archivo HTML `Index` | UI del Summary (idioma, tema, tours, PDF/PPT) |
 
-**Importante:** en Apps Script solo puede haber **una** función `doGet`. Vive en `Dashboard.gs`. No agregues otro `doGet` en `Code.gs`.
+**Importante:** no dejes un segundo `.gs` con otro `doGet` (p. ej. un `Dashboard` viejo). Un solo script = `Code.gs`.
 
 ---
 
@@ -75,7 +74,9 @@ Fuente en Git: carpeta `apps-script/` de este repositorio.
 
 ---
 
-## 2. `Dashboard.gs` — entrada web y KPIs
+## 2. Summary dentro de `Code.gs` — entrada web y KPIs
+
+Al final del mismo `Code.gs`:
 
 | Función | Rol |
 |---|---|
@@ -115,8 +116,8 @@ Fuente en Git: carpeta `apps-script/` de este repositorio.
 
 ## 4. Cómo actualizar el proyecto en Google
 
-1. Copiar desde Git la versión de `apps-script/`.
-2. Pegar/reemplazar en el editor de Apps Script.
+1. Pegar **todo** `Code.gs` en el único archivo de script (borra `Dashboard` u otros `.gs` duplicados).
+2. Pegar `Index.html` en el archivo HTML `Index`.
 3. Verificar propiedades `SN_*` y `SHEET_ID`.
 4. `testSnConnection` / `testSummaryData` según el cambio.
 5. **Deploy → Manage deployments → Edit → New version** (la URL `/exec` no cambia).

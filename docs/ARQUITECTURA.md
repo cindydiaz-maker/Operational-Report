@@ -11,10 +11,9 @@ Operational-Report/
 ├── index.html              # Dashboard de un solo archivo (datos fijos / legado)
 ├── AGENTS.md               # Reglas para quien edita con agentes
 ├── apps-script/
-│   ├── Code.gs             # Sync ServiceNow → Google Sheets
-│   ├── Dashboard.gs        # doGet + KPIs del Summary
-│   ├── Index.html          # Front del Summary (HTML servido por Apps Script)
-│   └── README.md           # Instalación rápida
+│   ├── Code.gs             # Único .gs: sync ServiceNow → Sheets + doGet/KPIs
+│   ├── Index.html          # Front del Summary (idioma, tema, tours, PDF/PPT)
+│   └── README.md           # Instalación rápida (2 archivos)
 └── docs/                   # Memorias (este directorio)
 ```
 
@@ -62,7 +61,7 @@ Detalle en `AGENTS.md`. Resumen:
 
 | Código en Git | Se pega / publica en |
 |---|---|
-| `apps-script/*.gs` + `Index.html` | Proyecto Apps Script [LA Monthly Operations Report](https://script.google.com/home/projects/18MEM4lDFyN7Rf7DJHmRMMN3BJy94Hy-HxtbW0C5d7na5cQAjgQhUZ7sT/edit) (ID `18MEM4…`) |
+| `apps-script/Code.gs` + `Index.html` | Proyecto Apps Script [LA Monthly Operations Report](https://script.google.com/home/projects/18MEM4lDFyN7Rf7DJHmRMMN3BJy94Hy-HxtbW0C5d7na5cQAjgQhUZ7sT/edit) (ID `18MEM4…`) |
 | Datos | Spreadsheet cuyo ID está en la propiedad `SHEET_ID` |
 | Credenciales ServiceNow | Propiedades del script (`SN_*`), **nunca** en Git |
 

@@ -12,7 +12,7 @@ Antes de editar, lee:
 Dos frentes en el mismo repo:
 
 1. **`index.html`** — aplicación de un solo archivo (HTML, CSS y JavaScript). Datos de incidentes embebidos. Chart.js (CDN), letra Montserrat. Grande: filtros, gráficas, exportación PowerPoint. Léelo antes de editarlo.
-2. **`apps-script/`** — Google Apps Script: ServiceNow → Sheets (`Code.gs`) + Summary web (`Dashboard.gs` + `Index.html`). Credenciales solo en propiedades del script. Detalle en `apps-script/README.md` y `docs/APPS-SCRIPT.md`.
+2. **`apps-script/`** — Google Apps Script en **dos archivos**: `Code.gs` (sync + `doGet`/KPIs) e `Index.html` (Summary UI). Credenciales solo en propiedades del script. Detalle en `apps-script/README.md` y `docs/APPS-SCRIPT.md`.
 
 ## Estructura del dashboard estático (`index.html`)
 
@@ -24,7 +24,7 @@ Dos frentes en el mismo repo:
 
 - Cards vivas: Incidents, Changes, Requests (desde `sn_incident`, `sn_change_request`, `sn_sc_task`).
 - Placeholders: Projects, Cybersecurity, Core Systems.
-- `doGet` solo en `Dashboard.gs`.
+- `doGet` vive en `Code.gs` (no duplicar en otro `.gs`).
 
 ## Convenciones acordadas con el dueño del proyecto (verifícalas en el código antes de cambiar nada)
 

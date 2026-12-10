@@ -1,18 +1,22 @@
-# LA Monthly Operations Report — Apps Script
+# LA Monthly Operations Report — Apps Script (paquete único)
 
-Proyecto de Apps Script: sincroniza ServiceNow → Google Sheets y publica el **Summary** como aplicación web.
+**Solo 2 archivos para pegar** (todos los cambios de sync + Summary):
 
-Memorias completas: [docs/APPS-SCRIPT.md](../docs/APPS-SCRIPT.md) · [docs/ARQUITECTURA.md](../docs/ARQUITECTURA.md) · [docs/MAPA-ECOSISTEMA.md](../docs/MAPA-ECOSISTEMA.md)
-
-Proyecto en Google: [LA Monthly Operations Report](https://script.google.com/home/projects/18MEM4lDFyN7Rf7DJHmRMMN3BJy94Hy-HxtbW0C5d7na5cQAjgQhUZ7sT/edit)
-
-## Archivos
-
-| Archivo | Uso |
+| Archivo | En Apps Script |
 |---|---|
-| `Code.gs` | Sync ServiceNow → Sheets (`sn_incident`, `sn_sc_task`, `sn_change_request`, `sync_log`, `SLA_Resumen`) |
-| `Dashboard.gs` | `doGet` + `getSummaryData()` (KPIs del Summary leyendo las hojas) |
-| `Index.html` | Front del Summary (6 cards; Incidents / Changes / Requests vivos) |
+| `Code.gs` | Reemplaza todo el `.gs` del proyecto (sync ServiceNow → Sheets **y** Summary: `doGet`, KPIs, idioma/tema van en el HTML) |
+| `Index.html` | Archivo HTML llamado exactamente `Index` |
+
+Proyecto Google: [LA Monthly Operations Report](https://script.google.com/home/projects/18MEM4lDFyN7Rf7DJHmRMMN3BJy94Hy-HxtbW0C5d7na5cQAjgQhUZ7sT/edit)
+
+Memorias: [docs/APPS-SCRIPT.md](../docs/APPS-SCRIPT.md) · [docs/ARQUITECTURA.md](../docs/ARQUITECTURA.md)
+
+## Qué incluye este paquete
+
+- Sync ServiceNow → hojas `sn_incident`, `sn_sc_task`, `sn_change_request`, `sync_log`, `SLA_Resumen`
+- Web app Summary (`doGet` + `getSummaryData`)
+- Summary UI: cards Incidents / Changes / Requests + placeholders
+- Idioma ES/EN, tema light/dark (tokens Holcim), Tours, Guardar PDF, Exportar PowerPoint
 
 ## Propiedades de script
 
@@ -23,32 +27,33 @@ Proyecto en Google: [LA Monthly Operations Report](https://script.google.com/hom
 | `SN_PASSWORD` | Clave |
 | `SHEET_ID` | ID de la hoja de cálculo destino |
 
-## Cómo pegar en Apps Script
+## Cómo desplegar (una sola vez / cada actualización)
 
 1. Abre el proyecto [18MEM4…](https://script.google.com/home/projects/18MEM4lDFyN7Rf7DJHmRMMN3BJy94Hy-HxtbW0C5d7na5cQAjgQhUZ7sT/edit).
-2. Reemplaza **todo** `Code.gs` con el de este repo.
-3. Crea un archivo de script `Dashboard` y pega `Dashboard.gs`.
-4. Crea un archivo HTML `Index` y pega `Index.html` (si ya existía, reemplázalo).
-5. Ejecuta `testSummaryData` desde el editor (autoriza Sheets si lo pide).
-6. **Deploy → Manage deployments → Web app** (o nueva versión si ya está publicada).
+2. Borra o vacía cualquier otro `.gs` suelto (`Dashboard`, etc.): debe quedar **un** script = contenido de `Code.gs`.
+3. Crea/reemplaza el HTML `Index` con `Index.html`.
+4. Confirma propiedades `SN_*` y `SHEET_ID`.
+5. Ejecuta `testSnConnection` y `testSummaryData` (autoriza si pide).
+6. **Deploy → Manage deployments → Edit → New version** (Web app, `doGet`).
 
-## Summary — qué calcula
+## Funciones útiles
+
+| Función | Uso |
+|---|---|
+| `setupSheets()` | Crea pestañas/encabezados |
+| `syncAll()` | Sincroniza ServiceNow |
+| `slaResumen()` | Recalcula `SLA_Resumen` |
+| `installSyncTrigger()` | Sync cada 2 h |
+| `testSummaryData()` | Prueba KPIs sin publicar |
+| `doGet()` | Entrada de la web app |
+
+## Summary — métricas
 
 | Card | Fuente | Métrica |
 |---|---|---|
-| Incidents | `sn_incident` | Total YTD por `opened_at`; SLA % y Out of SLA sobre cerrados (`closed_at`) con `made_sla === false` |
+| Incidents | `sn_incident` | Total YTD (`opened_at`); SLA % / Out of SLA en cerrados (`made_sla === false`) |
 | Changes | `sn_change_request` | Created / Closed / Active YTD |
 | Requests | `sn_sc_task` | Created / Closed / Active YTD |
-| Projects, Cybersecurity, Core Systems | — | Placeholder (“Cajita en construcción”) |
+| Projects, Cybersecurity, Core Systems | — | Placeholder |
 
-Zona horaria de fechas: `America/Bogota`.
-
-## Summary — chrome
-
-- **Guardar PDF** / **Exportar a PowerPoint** bajo el hero.
-- Arriba a la derecha: **idioma** (ES/EN, todo el Summary), **tema** light/dark con tokens de marca (`#041739`, green `#4ade80`/`#22c55e`, lime `#94c12e`/`#aad14a`, cyan `#04bbf1`, blue `#1d4370`), **Tours** (explica cada control).
-- Preferencias de idioma/tema en `localStorage` (`la_report_lang`, `la_report_theme`).
-
-## Sync (sin cambios de lógica)
-
-- `setupSheets()`, `syncAll()`, `slaResumen()`, `installSyncTrigger()`, `checkSnFields()`, `resetSync()` siguen igual en `Code.gs`.
+Zona horaria: `America/Bogota`.
