@@ -2,6 +2,8 @@
 
 Proyecto de Apps Script: sincroniza ServiceNow → Google Sheets y publica el **Summary** como aplicación web.
 
+Memorias completas: [docs/APPS-SCRIPT.md](../docs/APPS-SCRIPT.md) · [docs/ARQUITECTURA.md](../docs/ARQUITECTURA.md) · [docs/MAPA-ECOSISTEMA.md](../docs/MAPA-ECOSISTEMA.md)
+
 Proyecto en Google: [LA Monthly Operations Report](https://script.google.com/home/projects/18MEM4lDFyN7Rf7DJHmRMMN3BJy94Hy-HxtbW0C5d7na5cQAjgQhUZ7sT/edit)
 
 ## Archivos
