@@ -46,7 +46,7 @@ Hay **varios** proyectos Google/Git relacionados con el mismo reporte mensual LA
 | Quiero… | Ir a… |
 |---|---|
 | Cambiar queries/campos del sync a **Sheets** | Este repo → `apps-script/Code.gs` → pegar en `18MEM4…` |
-| Cambiar el **Summary** sobre Sheets | Este repo → `Dashboard.gs` / `Index.html` |
+| Cambiar el **Summary** sobre Sheets | Este repo → `Code.gs` / `Index.html` |
 | Cambiar el dashboard grande (Incidents/Request/Changes, Summary BigQuery, pestaña Projects Looker) | Repo `cindydiasorg/monthly-report` → `web/` → regenerar `MonthlyReportDashboard.gs` |
 | Ver proyectos PMO en Looker | URL Looker de arriba (o pestaña embebida en el dashboard BigQuery) |
 | Maqueta HTML estática | `index.html` en la raíz de este repo |

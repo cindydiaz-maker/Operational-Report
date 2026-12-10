@@ -4,7 +4,7 @@
 
 1. Crear o elegir un Google Spreadsheet vacío; copiar su ID (entre `/d/` y `/edit`).
 2. En Apps Script `18MEM4…` → Propiedades: `SN_INSTANCE`, `SN_USER`, `SN_PASSWORD`, `SHEET_ID`.
-3. Pegar `Code.gs`, `Dashboard.gs`, `Index.html` desde este repo.
+3. Pegar `Code.gs` (único `.gs`) e `Index.html` desde este repo.
 4. Ejecutar `setupSheets()` → `testSnConnection()` → `syncAll()` (puede tardar y auto-continuar).
 5. Ejecutar `testSummaryData()`.
 6. Publicar **Web app** (`doGet`) → abrir `/exec`.
@@ -28,7 +28,7 @@
 | HTTP 403 ServiceNow | Sin permiso en tabla | Revisar ACL del usuario de integración |
 | URL demasiado larga | Query/bloque + fields | Reducir campos o partir bloques (ya se parte por diseño) |
 | `SHEET_ID` inválida | ID incorrecto | Copiar de nuevo desde la URL del Sheet |
-| *Script function not found: doGet* | No hay `doGet` o deployment viejo | Asegurar `Dashboard.gs` y **New version** |
+| *Script function not found: doGet* | No hay `doGet` o deployment viejo | Asegurar `doGet` en `Code.gs` y **New version** |
 | Summary vacío / ceros | Sync no corrió o año sin filas | `syncAll`; mirar `sn_incident` |
 | BigQuery / “GCP no configurado” | Estás en el **otro** dashboard (BigQuery) | Ver [MAPA-ECOSISTEMA.md](MAPA-ECOSISTEMA.md); habilitar BigQuery API + `BQ_PROJECT_ID` |
 | BigQuery no sale en “Add a service” | Ya está en el manifiesto / API del GCP del script | Revisar barra Services y `appsscript.json` |

@@ -29,7 +29,7 @@ Google Sheets (SHEET_ID)
    pestañas: sn_incident · sn_sc_task · sn_change_request
              sync_log · SLA_Resumen
         │
-        │  Apps Script: Dashboard.gs → getSummaryData()
+        │  Apps Script: Code.gs → getSummaryData()
         ▼
 Aplicación web (Index.html vía doGet)
    Summary: Incidents / Changes / Requests + cajitas placeholder

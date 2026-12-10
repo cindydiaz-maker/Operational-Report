@@ -7,7 +7,7 @@ Código del **LA - Monthly Operations Report** (Holcim ADC Latam): dashboard est
 1. **[docs/README.md](docs/README.md)** — índice de memorias  
 2. **[docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)** — cómo está armado  
 3. **[docs/MAPA-ECOSISTEMA.md](docs/MAPA-ECOSISTEMA.md)** — no confundir con el dashboard BigQuery / Looker  
-4. **[docs/APPS-SCRIPT.md](docs/APPS-SCRIPT.md)** — detalle de `Code.gs` / `Dashboard.gs` / `Index.html`  
+4. **[docs/APPS-SCRIPT.md](docs/APPS-SCRIPT.md)** — detalle de `Code.gs` + `Index.html`  
 5. **[AGENTS.md](AGENTS.md)** — convenciones para quien edita con Cursor u otros agentes  
 
 ## Contenido
