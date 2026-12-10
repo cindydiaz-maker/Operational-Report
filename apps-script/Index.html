@@ -307,6 +307,60 @@
     html[data-theme="light"] .metric .txt { color: var(--medium); }
     .metric .num { font-size: 20px; font-weight: 700; color: var(--tx); }
 
+    .cyber-edit {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+    .cyber-edit label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .cyber-edit textarea {
+      width: 100%;
+      min-height: 140px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--stat-bg);
+      color: var(--tx);
+      font: 500 13px/1.45 Montserrat, system-ui, sans-serif;
+      padding: 12px;
+    }
+    .cyber-edit textarea:focus {
+      outline: 2px solid color-mix(in srgb, var(--bright) 55%, transparent);
+      border-color: var(--bright);
+    }
+    .cyber-edit .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .cyber-edit .meta {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .cyber-edit .meta.ok { color: var(--green); }
+    .cyber-edit .meta.err { color: var(--fuchsia); }
+    .btn-save {
+      appearance: none;
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font: 700 12px/1 Montserrat, system-ui, sans-serif;
+      cursor: pointer;
+      background: var(--bright);
+      color: var(--premium);
+    }
+    .btn-save:disabled { opacity: .55; cursor: wait; }
+
     /* Tour */
     .tour-overlay {
       position: fixed; inset: 0; z-index: 80;
@@ -424,12 +478,21 @@
         requests: function (y) { return 'Requests ' + y; },
         requestsHint: 'Tareas estándar del día a día',
         cyber: function (m, y) { return 'Cybersecurity highlights ' + m + ' ' + y; },
+        cyberHint: 'Comentario manual del mes (editable)',
+        cyberLabel: 'Comentario',
+        cyberSave: 'Guardar comentario',
+        cyberSaving: 'Guardando…',
+        cyberSaved: 'Guardado',
+        cyberSaveFail: 'No se pudo guardar',
+        cyberUpdated: function (u) { return u ? ('Actualizado: ' + u) : 'Sin guardar aún'; },
+        cyberPlaceholder: 'Escribe aquí el highlight de cybersecurity del mes…',
         core: function (m, y) { return 'Disponibilidad Core Systems & network – ' + m + ' ' + y; },
         building: 'Cajita en construcción',
         highlightsPending: '<b>Highlights</b> — pendiente',
         highlightsInc: '<b>Highlights</b> — ver pestaña Incidents',
         highlightsCh: '<b>Highlights</b> — ver pestaña Changes',
         highlightsRq: '<b>Highlights</b> — ver pestaña Request',
+        highlightsCyber: '<b>Highlights</b> — comentario manual',
         outOfSla: 'Fuera de SLA',
         totalInc: 'Total de incidentes',
         created: 'Created',
@@ -443,7 +506,8 @@
           { key: 'theme', title: 'Tema', text: 'Alterna light/dark con los colores de marca Holcim (premium blue, medium green, lime, cyan, dark blue).' },
           { key: 'tour', title: 'Tours', text: 'Este botón inicia la guía de cada control del Summary.' },
           { key: 'pdf', title: 'Guardar PDF', text: 'Abre el diálogo de impresión del navegador para guardar o imprimir el Summary en PDF.' },
-          { key: 'ppt', title: 'Exportar a PowerPoint', text: 'Genera un PPTX con las tarjetas del Executive Summary (Incidents, Changes, Requests).' }
+          { key: 'ppt', title: 'Exportar a PowerPoint', text: 'Genera un PPTX con las tarjetas del Executive Summary (Incidents, Changes, Requests).' },
+          { key: 'cyber', title: 'Cybersecurity', text: 'Campo editable para dejar un comentario manual del mes; se guarda en el script para todos los viewers.' }
         ],
         pptFail: 'No se pudo generar el PowerPoint.',
         pptLoading: 'Generando…'
@@ -471,12 +535,21 @@
         requests: function (y) { return 'Requests ' + y; },
         requestsHint: 'Standard everyday tasks',
         cyber: function (m, y) { return 'Cybersecurity highlights ' + m + ' ' + y; },
+        cyberHint: 'Manual monthly comment (editable)',
+        cyberLabel: 'Comment',
+        cyberSave: 'Save comment',
+        cyberSaving: 'Saving…',
+        cyberSaved: 'Saved',
+        cyberSaveFail: 'Could not save',
+        cyberUpdated: function (u) { return u ? ('Updated: ' + u) : 'Not saved yet'; },
+        cyberPlaceholder: 'Write this month’s cybersecurity highlight…',
         core: function (m, y) { return 'Core Systems & network availability – ' + m + ' ' + y; },
         building: 'Box under construction',
         highlightsPending: '<b>Highlights</b> — pending',
         highlightsInc: '<b>Highlights</b> — see Incidents tab',
         highlightsCh: '<b>Highlights</b> — see Changes tab',
         highlightsRq: '<b>Highlights</b> — see Request tab',
+        highlightsCyber: '<b>Highlights</b> — manual comment',
         outOfSla: 'Out of the SLA',
         totalInc: 'Total Incidents',
         created: 'Created',
@@ -490,7 +563,8 @@
           { key: 'theme', title: 'Theme', text: 'Toggles light/dark using Holcim brand tokens (premium blue, medium green, lime, cyan, dark blue).' },
           { key: 'tour', title: 'Tours', text: 'Walks through each control on this page.' },
           { key: 'pdf', title: 'Save PDF', text: 'Opens the browser print dialog so you can save the Summary as PDF.' },
-          { key: 'ppt', title: 'Export to PowerPoint', text: 'Builds a PPTX with the Executive Summary cards (Incidents, Changes, Requests).' }
+          { key: 'ppt', title: 'Export to PowerPoint', text: 'Builds a PPTX with the Executive Summary cards (Incidents, Changes, Requests).' },
+          { key: 'cyber', title: 'Cybersecurity', text: 'Editable field for a manual monthly comment; saved in the script for all viewers.' }
         ],
         pptFail: 'Could not generate the PowerPoint.',
         pptLoading: 'Generating…'
@@ -609,14 +683,72 @@
         metricRow('amber', iconClock(), x.active, rq.active) +
         '</div>';
 
+      var cyberBody =
+        '<div class="cyber-edit" data-tour="cyber">' +
+        '<label for="cyberComment">' + esc(x.cyberLabel) + '</label>' +
+        '<textarea id="cyberComment" maxlength="4000" placeholder="' + esc(x.cyberPlaceholder) + '">' +
+        esc(d.cyberComment || '') + '</textarea>' +
+        '<div class="row">' +
+        '<span class="meta" id="cyberMeta">' + esc(x.cyberUpdated(d.cyberCommentUpdated || '')) + '</span>' +
+        '<button type="button" class="btn-save" id="btnCyberSave">' + esc(x.cyberSave) + '</button>' +
+        '</div></div>';
+
       document.getElementById('grid').innerHTML = [
         card(x.projects(month, d.year), '', placeholderBody(x.building), x.highlightsPending),
         card(x.incidents(d.year), x.incidentsHint, incBody, x.highlightsInc),
         card(x.changes(d.year), x.changesHint, chBody, x.highlightsCh),
         card(x.requests(d.year), x.requestsHint, rqBody, x.highlightsRq),
-        card(x.cyber(month, d.year), '', placeholderBody(x.building), x.highlightsPending),
+        card(x.cyber(month, d.year), x.cyberHint, cyberBody, x.highlightsCyber),
         card(x.core(month, d.year), '', placeholderBody(x.building), x.highlightsPending),
       ].join('');
+
+      bindCyberEditor();
+    }
+
+    function bindCyberEditor() {
+      var btn = document.getElementById('btnCyberSave');
+      var area = document.getElementById('cyberComment');
+      var meta = document.getElementById('cyberMeta');
+      if (!btn || !area) return;
+      var x = t();
+      btn.onclick = function () {
+        var text = area.value;
+        btn.disabled = true;
+        var prev = btn.textContent;
+        btn.textContent = x.cyberSaving;
+        meta.className = 'meta';
+        meta.textContent = x.cyberSaving;
+
+        function ok(res) {
+          if (ui.data) {
+            ui.data.cyberComment = res && res.text != null ? res.text : text;
+            ui.data.cyberCommentUpdated = res && res.updated ? res.updated : ui.data.cyberCommentUpdated;
+          }
+          meta.className = 'meta ok';
+          meta.textContent = x.cyberSaved + (res && res.updated ? ' · ' + res.updated : '');
+          btn.disabled = false;
+          btn.textContent = prev;
+        }
+        function bad(err) {
+          meta.className = 'meta err';
+          meta.textContent = x.cyberSaveFail + (err && err.message ? ': ' + err.message : '');
+          btn.disabled = false;
+          btn.textContent = prev;
+        }
+
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run.withSuccessHandler(ok).withFailureHandler(bad).saveCyberComment(text);
+          return;
+        }
+        // Maqueta local: localStorage
+        try {
+          var stamp = new Date().toLocaleString(ui.lang === 'en' ? 'en-US' : 'es-CO');
+          localStorage.setItem('la_report_cyber_comment', JSON.stringify({ text: text, updated: stamp }));
+          ok({ text: text, updated: stamp });
+        } catch (e) {
+          bad(e);
+        }
+      };
     }
 
     function fail(err) {
@@ -674,6 +806,16 @@
           [cell('Changes', { align: 'left', bold: true }), cell(fmt(ch.created)), cell(fmt(ch.closed)), cell(fmt(ch.active))],
           [cell('Requests', { align: 'left', bold: true }), cell(fmt(rq.created)), cell(fmt(rq.closed)), cell(fmt(rq.active))]
         ], { x: 0.5, y: 3, w: 12.2, colW: [3.2, 3, 3, 3], border: [{ pt: 0.4, color: 'DDE3EA' }, { pt: 0.4, color: 'DDE3EA' }, { pt: 0.4, color: 'DDE3EA' }, { pt: 0.4, color: 'DDE3EA' }] });
+
+        if (d.cyberComment) {
+          var cyber = pptx.addSlide();
+          cyber.addText(x.cyber(d.asOfMonth || '', d.year), {
+            x: 0.5, y: 0.4, w: 12, h: 0.4, fontFace: 'Montserrat', fontSize: 18, color: '041739', bold: true
+          });
+          cyber.addText(d.cyberComment, {
+            x: 0.5, y: 1.1, w: 12.2, h: 5.5, fontFace: 'Montserrat', fontSize: 14, color: '17262F', valign: 'top'
+          });
+        }
 
         await pptx.writeFile({ fileName: 'LA-Monthly-Operations-Summary.pptx' });
       } catch (e) {
@@ -758,13 +900,19 @@
     if (typeof google !== 'undefined' && google.script && google.script.run) {
       google.script.run.withSuccessHandler(render).withFailureHandler(fail).getSummaryData();
     } else {
+      var localCyber = { text: '', updated: '' };
+      try {
+        localCyber = JSON.parse(localStorage.getItem('la_report_cyber_comment') || '{}') || localCyber;
+      } catch (e) {}
       render({
         year: new Date().getFullYear(),
-        asOfMonth: ui.lang === 'en' ? 'November' : 'November',
+        asOfMonth: 'November',
         updated: '—',
         incidents: { total: 0, closed: 0, outOfSla: 0, slaPct: null },
         changes: { created: 0, closed: 0, active: 0 },
         requests: { created: 0, closed: 0, active: 0 },
+        cyberComment: localCyber.text || '',
+        cyberCommentUpdated: localCyber.updated || '',
       });
     }
   </script>

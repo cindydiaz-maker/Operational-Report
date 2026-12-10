@@ -16,6 +16,7 @@ Memorias: [docs/APPS-SCRIPT.md](../docs/APPS-SCRIPT.md) · [docs/ARQUITECTURA.md
 - Sync ServiceNow → hojas `sn_incident`, `sn_sc_task`, `sn_change_request`, `sync_log`, `SLA_Resumen`
 - Web app Summary (`doGet` + `getSummaryData`)
 - Summary UI: cards Incidents / Changes / Requests + placeholders
+- Cybersecurity: comentario manual editable (se guarda en propiedad `SUMMARY_CYBER_COMMENT`)
 - Idioma ES/EN, tema light/dark (tokens Holcim), Tours, Guardar PDF, Exportar PowerPoint
 
 ## Propiedades de script

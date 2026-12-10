@@ -805,10 +805,13 @@ function doGet() {
  * @param {number=} year
  * @return {Object}
  */
+var SUMMARY_CYBER_PROP_ = 'SUMMARY_CYBER_COMMENT';
+
 function getSummaryData(year) {
   var y = Number(year) || Number(Utilities.formatDate(new Date(), DASHBOARD_TZ_, 'yyyy'));
   var ss = ssCfg_();
   var updated = lastSyncText_(ss);
+  var cyber = readCyberComment_();
   return {
     year: y,
     asOfMonth: MES_ES_[Number(Utilities.formatDate(new Date(), DASHBOARD_TZ_, 'M')) - 1],
@@ -816,7 +819,43 @@ function getSummaryData(year) {
     incidents: summaryIncidents_(ss, y),
     changes: summaryOps_(ss, 'sn_change_request', y),
     requests: summaryOps_(ss, 'sn_sc_task', y),
+    cyberComment: cyber.text,
+    cyberCommentUpdated: cyber.updated,
   };
+}
+
+/**
+ * Guarda el comentario manual de la card Cybersecurity (propiedad del script).
+ * Lo llama Index.html con google.script.run.
+ * @param {string} text
+ * @return {{ok:boolean, text:string, updated:string}}
+ */
+function saveCyberComment(text) {
+  var clean = String(text == null ? '' : text).replace(/\r\n/g, '\n').trim();
+  if (clean.length > 4000) {
+    throw new Error('El comentario de Cybersecurity admite máximo 4000 caracteres');
+  }
+  var stamp = Utilities.formatDate(new Date(), DASHBOARD_TZ_, 'dd-MM-yyyy HH:mm');
+  PropertiesService.getScriptProperties().setProperty(
+    SUMMARY_CYBER_PROP_,
+    JSON.stringify({ text: clean, updated: stamp })
+  );
+  return { ok: true, text: clean, updated: stamp };
+}
+
+function readCyberComment_() {
+  var raw = PropertiesService.getScriptProperties().getProperty(SUMMARY_CYBER_PROP_) || '';
+  if (!raw) return { text: '', updated: '' };
+  try {
+    var o = JSON.parse(raw);
+    return {
+      text: String(o.text || ''),
+      updated: String(o.updated || ''),
+    };
+  } catch (e) {
+    // Valor antiguo: texto plano
+    return { text: String(raw), updated: '' };
+  }
 }
 
 /** Prueba desde el editor: registra los KPIs sin publicar. */
