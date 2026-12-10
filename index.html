@@ -79,9 +79,19 @@
     .modtabs button:hover, .modtabs button.on { color: #fff; }
     .modtabs button.on { border-bottom-color: var(--lime); }
     .tools { background: #fff; border-bottom: 1px solid var(--line); padding: 12px 0 0; }
-    body[data-module="request"] .tools,
-    body[data-module="changes"] .tools { display: none; }
     .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+    .export-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .export.secondary {
+      background: transparent;
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+    }
+    .export.secondary:hover { background: rgba(255, 255, 255, 0.08); filter: none; }
+    @media print {
+      header .modtabs, header .filters, .export-row, .subtabs, .foot { display: none !important; }
+      header { position: static; box-shadow: none; }
+      body { background: #fff; }
+    }
     .textbtn {
       background: transparent;
       border: 0;
@@ -263,9 +273,12 @@
         <div>
           <div class="brand">HOLCIM</div>
           <h1>LA - Monthly Operations Report</h1>
-          <p class="sub">Incidentes cerrados · enero a noviembre 2026</p>
+          <p class="sub" id="period-sub">Incidentes cerrados · enero a noviembre 2026</p>
         </div>
-        <button id="export" class="export" type="button">Exportar a PowerPoint</button>
+        <div class="export-row">
+          <button id="export-pdf" class="export secondary" type="button">Guardar PDF</button>
+          <button id="export" class="export" type="button">Exportar a PowerPoint</button>
+        </div>
       </div>
       <div class="wrap modtabs" role="tablist" aria-label="Módulos">
         <button type="button" role="tab" data-module="incidents" aria-selected="true">Incidents</button>
@@ -275,13 +288,17 @@
     </div>
     <div class="tools">
       <div class="wrap">
-        <div class="filters">
+        <div class="filters" id="filters-root">
           <div id="ms-company"></div>
           <div id="ms-country"></div>
           <div id="ms-priority"></div>
+          <div id="ms-equipo" hidden></div>
+          <div id="ms-status" hidden></div>
+          <div id="ms-grupo" hidden></div>
+          <div id="ms-area" hidden></div>
           <button id="reset" class="textbtn" type="button">Restablecer</button>
         </div>
-        <div class="subtabs" role="tablist" aria-label="Vistas de incidentes">
+        <div class="subtabs" id="subtabs" role="tablist" aria-label="Vistas">
           <button type="button" role="tab" data-view="general" aria-selected="true">General Data</button>
           <button type="button" role="tab" data-view="country" aria-selected="false">Data por país</button>
           <button type="button" role="tab" data-view="team" aria-selected="false">Data por team</button>
@@ -437,14 +454,42 @@
       { name: "GIO-SAPOps-Architecture", p1: 0, p2: 1, p3: 0, closed: 1, slaOut: 0 }
     ].map((row) => ({ ...row, total: row.p1 + row.p2 + row.p3 })).filter((row) => row.total > 0);
 
+    // Placeholders Request/Changes hasta cargar export ServiceNow (misma tipología que Incidents).
+    const OPS_STATUS = ["Open", "Work in Progress", "Closed", "Cancelled"];
+    const OPS_PAISES = [...new Set(COMPANIES.map((c) => c.country))].sort((a, b) => a.localeCompare(b, "es"));
+    const OPS_EQUIPOS = EQUIPOS.map((row) => row.name);
+    const OPS_AREAS = AREAS.map((row) => row.name);
+    const OPS_GRUPOS = OPS_EQUIPOS.slice(); // grupo de asignación = assignment_group
+
+    const INCIDENT_VIEWS = [
+      { id: "general", label: "General Data" },
+      { id: "country", label: "Data por país" },
+      { id: "team", label: "Data por team" },
+      { id: "ytd", label: "Performance YTD" },
+      { id: "trend", label: "Tendencias" }
+    ];
+    const OPS_VIEWS = [
+      { id: "general", label: "General" },
+      { id: "data", label: "Data" },
+      { id: "country", label: "Data por país" },
+      { id: "team", label: "Data por team" },
+      { id: "trend", label: "Tendencias" }
+    ];
+
     const state = {
       module: "incidents",
       view: "general",
       companies: new Set(COMPANIES.map((c) => c.name)),
       countries: new Set(COMPANIES.map((c) => c.country)),
-      priorities: new Set(PRIORITIES.map((p) => p.value))
+      priorities: new Set(PRIORITIES.map((p) => p.value)),
+      equipos: new Set(OPS_EQUIPOS),
+      statuses: new Set(OPS_STATUS),
+      grupos: new Set(OPS_GRUPOS),
+      areas: new Set(OPS_AREAS),
+      opsCountries: new Set(OPS_PAISES)
     };
     let charts = [];
+    let filtersMountedFor = null;
 
     function countryOf(name) {
       const n = name.toLowerCase();
@@ -773,15 +818,81 @@
       </article>`;
     }
 
+    function opsNoun() {
+      return state.module === "request" ? "requests" : "changes";
+    }
+
+    function opsViewBody(title, detail) {
+      return `<article class="card empty-state">
+        <p class="eyebrow">${esc(state.module === "request" ? "Request" : "Changes")} · ${esc(title)}</p>
+        <h2>Sin datos cargados</h2>
+        <p class="note">${esc(detail)} Los filtros (Equipo, País, Status, Grupo de asignación, Área) ya usan la misma estructura que Incidents; se activarán con el export de ServiceNow (${opsNoun()}).</p>
+        <p class="note"><strong>Equipo</strong> y <strong>Grupo de asignación</strong> = assignment_group. <strong>Área</strong> = team.</p>
+      </article>`;
+    }
+
+    function opsView() {
+      const map = {
+        general: ["General", "Resumen KPI del periodo."],
+        data: ["Data", "Detalle tabular y cortes por status / grupo."],
+        country: ["Data por país", "Distribución por país / ubicación."],
+        team: ["Data por team", "Corte por equipo (assignment group) y área (team)."],
+        trend: ["Tendencias", "Serie mensual de creados y cerrados."]
+      };
+      const [title, detail] = map[state.view] || map.general;
+      const filtersOn = [
+        `${state.equipos.size} equipos`,
+        `${state.opsCountries.size} países`,
+        `${state.statuses.size} status`,
+        `${state.grupos.size} grupos`,
+        `${state.areas.size} áreas`
+      ].join(" · ");
+      return `<p class="summary">${esc(filtersOn)}</p>${opsViewBody(title, detail)}`;
+    }
+
     function renderMain() {
       const root = document.getElementById("main");
       if (state.module !== "incidents") {
-        root.innerHTML = emptyModule(state.module === "request" ? "Request" : "Changes");
+        root.innerHTML = opsView();
         return;
       }
       const sel = selection();
       const views = { general: generalView, country: countryView, team: teamView, ytd: ytdView, trend: trendView };
       root.innerHTML = `<p class="summary">${esc(scopeLine(sel))}</p>${views[state.view](sel)}`;
+    }
+
+    function syncChrome() {
+      const isInc = state.module === "incidents";
+      const sub = document.getElementById("period-sub");
+      if (isInc) sub.textContent = "Incidentes cerrados · enero a noviembre 2026";
+      else if (state.module === "request") sub.textContent = "Request · misma estructura de filtros que Incidents";
+      else sub.textContent = "Changes · misma estructura de filtros que Incidents";
+
+      document.getElementById("ms-company").hidden = !isInc;
+      document.getElementById("ms-priority").hidden = !isInc;
+      document.getElementById("ms-country").hidden = false;
+      document.getElementById("ms-equipo").hidden = isInc;
+      document.getElementById("ms-status").hidden = isInc;
+      document.getElementById("ms-grupo").hidden = isInc;
+      document.getElementById("ms-area").hidden = isInc;
+
+      const views = isInc ? INCIDENT_VIEWS : OPS_VIEWS;
+      if (!views.some((v) => v.id === state.view)) state.view = "general";
+      const bar = document.getElementById("subtabs");
+      bar.innerHTML = views.map((v) =>
+        `<button type="button" role="tab" data-view="${v.id}" aria-selected="${v.id === state.view ? "true" : "false"}"${v.id === state.view ? ' class="on"' : ""}>${esc(v.label)}</button>`
+      ).join("");
+      bar.querySelectorAll("[data-view]").forEach((button) => {
+        button.addEventListener("click", () => {
+          state.view = button.dataset.view;
+          apply();
+        });
+      });
+
+      if (filtersMountedFor !== state.module) {
+        mountFilters();
+        filtersMountedFor = state.module;
+      }
     }
 
     function chartLabel(name) {
@@ -966,14 +1077,25 @@
     }
 
     function updateFilters() {
-      syncMulti("ms-company", state.companies, new Map(COMPANIES.map((company) => [company.name, companyCount(company)])));
-      const allCountries = [...new Set(COMPANIES.map((company) => company.country))];
-      syncMulti("ms-country", state.countries, new Map(allCountries.map((country) => [country, countryCount(country)])));
-      syncMulti("ms-priority", state.priorities, new Map(PRIORITIES.map((priority) => [priority.value, priorityCount(priority.key)])));
-      document.querySelectorAll("#ms-company [data-opt]").forEach((row) => {
-        const company = COMPANIES.find((item) => item.name === row.querySelector("input").value);
-        row.style.opacity = state.countries.has(company.country) ? "1" : "0.45";
-      });
+      if (state.module === "incidents") {
+        if (!document.getElementById("ms-company").querySelector(".ms-btn")) return;
+        syncMulti("ms-company", state.companies, new Map(COMPANIES.map((company) => [company.name, companyCount(company)])));
+        const allCountries = [...new Set(COMPANIES.map((company) => company.country))];
+        syncMulti("ms-country", state.countries, new Map(allCountries.map((country) => [country, countryCount(country)])));
+        syncMulti("ms-priority", state.priorities, new Map(PRIORITIES.map((priority) => [priority.value, priorityCount(priority.key)])));
+        document.querySelectorAll("#ms-company [data-opt]").forEach((row) => {
+          const company = COMPANIES.find((item) => item.name === row.querySelector("input").value);
+          if (company) row.style.opacity = state.countries.has(company.country) ? "1" : "0.45";
+        });
+        return;
+      }
+      const one = (list) => new Map(list.map((v) => [v, 0]));
+      if (!document.getElementById("ms-equipo").querySelector(".ms-btn")) return;
+      syncMulti("ms-equipo", state.equipos, one(OPS_EQUIPOS));
+      syncMulti("ms-country", state.opsCountries, one(OPS_PAISES));
+      syncMulti("ms-status", state.statuses, one(OPS_STATUS));
+      syncMulti("ms-grupo", state.grupos, one(OPS_GRUPOS));
+      syncMulti("ms-area", state.areas, one(OPS_AREAS));
     }
 
     function closeMenus() {
@@ -984,9 +1106,17 @@
     }
 
     function resetFilters() {
-      state.companies = new Set(COMPANIES.map((company) => company.name));
-      state.countries = new Set(COMPANIES.map((company) => company.country));
-      state.priorities = new Set(PRIORITIES.map((priority) => priority.value));
+      if (state.module === "incidents") {
+        state.companies = new Set(COMPANIES.map((company) => company.name));
+        state.countries = new Set(COMPANIES.map((company) => company.country));
+        state.priorities = new Set(PRIORITIES.map((priority) => priority.value));
+      } else {
+        state.equipos = new Set(OPS_EQUIPOS);
+        state.opsCountries = new Set(OPS_PAISES);
+        state.statuses = new Set(OPS_STATUS);
+        state.grupos = new Set(OPS_GRUPOS);
+        state.areas = new Set(OPS_AREAS);
+      }
       apply();
     }
 
@@ -1015,7 +1145,8 @@
         button.classList.toggle("on", on);
         button.setAttribute("aria-selected", on ? "true" : "false");
       });
-      document.querySelectorAll("header [data-view]").forEach((button) => {
+      syncChrome();
+      document.querySelectorAll("#subtabs [data-view]").forEach((button) => {
         const on = button.dataset.view === state.view;
         button.classList.toggle("on", on);
         button.setAttribute("aria-selected", on ? "true" : "false");
@@ -1122,28 +1253,71 @@
       }
     }
 
+    function soloOps(setKey, value, universe) {
+      state[setKey] = new Set([value]);
+      apply();
+    }
+
     function mountFilters() {
       const countries = [...new Set(COMPANIES.map((company) => company.country))].sort((a, b) => a.localeCompare(b, "es"));
-      mountMulti("ms-company", {
-        label: "Empresa",
-        placeholder: "Buscar empresa",
-        options: COMPANIES.map((company) => ({ value: company.name, label: company.name, search: `${company.name} ${company.country}` })),
-        selected: () => state.companies,
-        onSolo: soloCompany
+      if (state.module === "incidents") {
+        mountMulti("ms-company", {
+          label: "Empresa",
+          placeholder: "Buscar empresa",
+          options: COMPANIES.map((company) => ({ value: company.name, label: company.name, search: `${company.name} ${company.country}` })),
+          selected: () => state.companies,
+          onSolo: soloCompany
+        });
+        mountMulti("ms-country", {
+          label: "País",
+          placeholder: "Buscar país",
+          options: countries.map((country) => ({ value: country, label: country })),
+          selected: () => state.countries,
+          onSolo: soloCountry
+        });
+        mountMulti("ms-priority", {
+          label: "Prioridad",
+          placeholder: "Buscar prioridad",
+          options: PRIORITIES.map((priority) => ({ value: priority.value, label: priority.label })),
+          selected: () => state.priorities,
+          onSolo: soloPriority
+        });
+        return;
+      }
+      mountMulti("ms-equipo", {
+        label: "Equipo",
+        placeholder: "Buscar equipo (assignment group)",
+        options: OPS_EQUIPOS.map((name) => ({ value: name, label: name })),
+        selected: () => state.equipos,
+        onSolo: (v) => soloOps("equipos", v)
       });
       mountMulti("ms-country", {
         label: "País",
         placeholder: "Buscar país",
-        options: countries.map((country) => ({ value: country, label: country })),
-        selected: () => state.countries,
-        onSolo: soloCountry
+        options: OPS_PAISES.map((country) => ({ value: country, label: country })),
+        selected: () => state.opsCountries,
+        onSolo: (v) => soloOps("opsCountries", v)
       });
-      mountMulti("ms-priority", {
-        label: "Prioridad",
-        placeholder: "Buscar prioridad",
-        options: PRIORITIES.map((priority) => ({ value: priority.value, label: priority.label })),
-        selected: () => state.priorities,
-        onSolo: soloPriority
+      mountMulti("ms-status", {
+        label: "Status",
+        placeholder: "Buscar status",
+        options: OPS_STATUS.map((status) => ({ value: status, label: status })),
+        selected: () => state.statuses,
+        onSolo: (v) => soloOps("statuses", v)
+      });
+      mountMulti("ms-grupo", {
+        label: "Grupo de asignación",
+        placeholder: "Buscar grupo",
+        options: OPS_GRUPOS.map((name) => ({ value: name, label: name })),
+        selected: () => state.grupos,
+        onSolo: (v) => soloOps("grupos", v)
+      });
+      mountMulti("ms-area", {
+        label: "Área",
+        placeholder: "Buscar área (team)",
+        options: OPS_AREAS.map((name) => ({ value: name, label: name })),
+        selected: () => state.areas,
+        onSolo: (v) => soloOps("areas", v)
       });
     }
 
@@ -1156,17 +1330,16 @@
     document.querySelectorAll("header [data-module]").forEach((button) => {
       button.addEventListener("click", () => {
         state.module = button.dataset.module;
-        apply();
-      });
-    });
-    document.querySelectorAll("header [data-view]").forEach((button) => {
-      button.addEventListener("click", () => {
-        state.view = button.dataset.view;
+        state.view = "general";
+        filtersMountedFor = null;
         apply();
       });
     });
     document.getElementById("reset").addEventListener("click", resetFilters);
     document.getElementById("export").addEventListener("click", exportPpt);
+    document.getElementById("export-pdf").addEventListener("click", () => {
+      window.print();
+    });
     document.addEventListener("click", (event) => {
       if (!event.target.closest(".ms")) closeMenus();
     });
@@ -1178,7 +1351,6 @@
       if (company.p1 + company.p2 + company.p3 !== company.total) console.error("El total no cuadra", company.name);
     });
 
-    mountFilters();
     apply();
   </script>
 </body>
