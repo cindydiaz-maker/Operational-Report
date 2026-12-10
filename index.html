@@ -79,9 +79,19 @@
     .modtabs button:hover, .modtabs button.on { color: #fff; }
     .modtabs button.on { border-bottom-color: var(--lime); }
     .tools { background: #fff; border-bottom: 1px solid var(--line); padding: 12px 0 0; }
-    body[data-module="request"] .tools,
-    body[data-module="changes"] .tools { display: none; }
     .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+    .export-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .export.secondary {
+      background: transparent;
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+    }
+    .export.secondary:hover { background: rgba(255, 255, 255, 0.08); filter: none; }
+    @media print {
+      header .modtabs, header .filters, .export-row, .subtabs, .foot { display: none !important; }
+      header { position: static; box-shadow: none; }
+      body { background: #fff; }
+    }
     .textbtn {
       background: transparent;
       border: 0;
@@ -263,9 +273,12 @@
         <div>
           <div class="brand">HOLCIM</div>
           <h1>LA - Monthly Operations Report</h1>
-          <p class="sub">Incidentes · enero a septiembre</p>
+          <p class="sub" id="period-sub">Incidentes cerrados · enero a noviembre 2026</p>
         </div>
-        <button id="export" class="export" type="button">Exportar a PowerPoint</button>
+        <div class="export-row">
+          <button id="export-pdf" class="export secondary" type="button">Guardar PDF</button>
+          <button id="export" class="export" type="button">Exportar a PowerPoint</button>
+        </div>
       </div>
       <div class="wrap modtabs" role="tablist" aria-label="Módulos">
         <button type="button" role="tab" data-module="incidents" aria-selected="true">Incidents</button>
@@ -275,13 +288,17 @@
     </div>
     <div class="tools">
       <div class="wrap">
-        <div class="filters">
+        <div class="filters" id="filters-root">
           <div id="ms-company"></div>
           <div id="ms-country"></div>
           <div id="ms-priority"></div>
+          <div id="ms-equipo" hidden></div>
+          <div id="ms-status" hidden></div>
+          <div id="ms-grupo" hidden></div>
+          <div id="ms-area" hidden></div>
           <button id="reset" class="textbtn" type="button">Restablecer</button>
         </div>
-        <div class="subtabs" role="tablist" aria-label="Vistas de incidentes">
+        <div class="subtabs" id="subtabs" role="tablist" aria-label="Vistas">
           <button type="button" role="tab" data-view="general" aria-selected="true">General Data</button>
           <button type="button" role="tab" data-view="country" aria-selected="false">Data por país</button>
           <button type="button" role="tab" data-view="team" aria-selected="false">Data por team</button>
@@ -301,43 +318,162 @@
       { value: "P3", key: "p3", label: "P3 · Baja" }
     ];
 
+    // Cerrados ene–nov 2026 del export ADC LA - Incidents General Report (5.233 / 85 Out of SLA).
     const COMPANIES = [
-      { name: "Americas Business Service Center", p1: 3, p2: 436, p3: 1320, closed: 1480, slaOut: 0 },
-      { name: "Holcim Argentina", p1: 1, p2: 152, p3: 457, closed: 512, slaOut: 0 },
-      { name: "xLafarge Canada - ECAN", p1: 0, p2: 88, p3: 268, closed: 298, slaOut: 0 },
-      { name: "Holcim Perú", p1: 1, p2: 79, p3: 238, closed: 267, slaOut: 0 },
-      { name: "Holcim México", p1: 0, p2: 77, p3: 234, closed: 261, slaOut: 0 },
-      { name: "Holcim Ecuador", p1: 0, p2: 55, p3: 167, closed: 186, slaOut: 0 },
-      { name: "Holcim Colombia", p1: 1, p2: 53, p3: 158, closed: 178, slaOut: 0 },
-      { name: "Holcim Corporate France", p1: 0, p2: 30, p3: 93, closed: 103, slaOut: 0 },
-      { name: "Holcim El Salvador", p1: 0, p2: 28, p3: 83, closed: 93, slaOut: 0 },
-      { name: "Americas Digital Center", p1: 0, p2: 23, p3: 71, closed: 79, slaOut: 0 },
-      { name: "Otros", p1: 0, p2: 59, p3: 181, closed: 200, slaOut: 0 }
-    ].map((row) => ({ ...row, total: row.p1 + row.p2 + row.p3, country: countryOf(row.name) }));
+      { name: "Americas Business Service Center", p1: 5, p2: 405, p3: 1656, closed: 2066, slaOut: 19 },
+      { name: "Americas Digital Center", p1: 0, p2: 245, p3: 887, closed: 1132, slaOut: 55 },
+      { name: "Holcim Argentina", p1: 1, p2: 333, p3: 417, closed: 751, slaOut: 2 },
+      { name: "Holcim Perú", p1: 0, p2: 48, p3: 300, closed: 348, slaOut: 3 },
+      { name: "Holcim Colombia", p1: 0, p2: 112, p3: 171, closed: 283, slaOut: 2 },
+      { name: "Holcim Ecuador", p1: 0, p2: 95, p3: 169, closed: 264, slaOut: 1 },
+      { name: "Holcim El Salvador", p1: 0, p2: 30, p3: 115, closed: 145, slaOut: 1 },
+      { name: "Generic Accounts", p1: 0, p2: 36, p3: 62, closed: 98, slaOut: 0 },
+      { name: "Holcim Guatemala", p1: 0, p2: 14, p3: 51, closed: 65, slaOut: 2 },
+      { name: "Holcim Costa Rica", p1: 0, p2: 27, p3: 23, closed: 50, slaOut: 0 },
+      { name: "Holcim Nicaragua", p1: 0, p2: 5, p3: 25, closed: 30, slaOut: 0 },
+      { name: "Holcim Philippines", p1: 0, p2: 0, p3: 1, closed: 1, slaOut: 0 }
+    ].map((row) => ({ ...row, total: row.p1 + row.p2 + row.p3, country: countryOf(row.name) }))
+      .filter((row) => row.total > 0);
 
-    // Cifras del consolidado. No están abiertas por empresa, país ni prioridad.
-    const EXTRAS = { inProgress: 605, reopened: 94, reassignAvg: 0.26 };
+    // Este export es solo cerrados: no trae en progreso / reaperturas / reasignaciones / categorías.
+    const EXTRAS = { inProgress: null, reopened: null, reassignAvg: null };
     const MONTHS = [
-      { label: "Ene", value: 553 },
-      { label: "Feb", value: 378 },
-      { label: "Mar", value: 484 },
-      { label: "Abr", value: 457 },
-      { label: "May", value: 437 },
-      { label: "Jun", value: 416 },
-      { label: "Jul", value: 429 },
-      { label: "Ago", value: 406 },
-      { label: "Sep", value: 360 }
+      { label: "Ene", value: 537 },
+      { label: "Feb", value: 508 },
+      { label: "Mar", value: 499 },
+      { label: "Abr", value: 456 },
+      { label: "May", value: 504 },
+      { label: "Jun", value: 474 },
+      { label: "Jul", value: 487 },
+      { label: "Ago", value: 439 },
+      { label: "Sep", value: 408 },
+      { label: "Oct", value: 470 },
+      { label: "Nov", value: 451 }
     ];
-    const CATEGORIES = [
-      { label: "Software", value: 863 },
-      { label: "Security", value: 548 },
-      { label: "Finances & Ctrl", value: 355 },
-      { label: "Cloud", value: 297 },
-      { label: "SAP SD", value: 195 },
-      { label: "DataRooms", value: 191 },
-      { label: "SRM", value: 160 },
-      { label: "SAP MM", value: 157 },
-      { label: "Hardware", value: 129 }
+    const CATEGORIES = [];
+
+    // Área = campo team del export. Equipo = assignment_group.
+    const AREAS = [
+      { name: "Local IT", p1: 0, p2: 575, p3: 1373, closed: 1948, slaOut: 15 },
+      { name: "Sin team", p1: 0, p2: 544, p3: 211, closed: 755, slaOut: 0 },
+      { name: "I&O", p1: 4, p2: 174, p3: 440, closed: 618, slaOut: 45 },
+      { name: "L2C", p1: 1, p2: 20, p3: 573, closed: 594, slaOut: 6 },
+      { name: "P2P", p1: 0, p2: 4, p3: 505, closed: 509, slaOut: 1 },
+      { name: "R2R", p1: 0, p2: 0, p3: 398, closed: 398, slaOut: 13 },
+      { name: "D2I", p1: 0, p2: 9, p3: 161, closed: 170, slaOut: 4 },
+      { name: "Logistics", p1: 0, p2: 7, p3: 129, closed: 136, slaOut: 0 },
+      { name: "H2R", p1: 0, p2: 2, p3: 45, closed: 47, slaOut: 0 },
+      { name: "MAN", p1: 0, p2: 7, p3: 24, closed: 31, slaOut: 0 },
+      { name: "Integrations", p1: 0, p2: 5, p3: 10, closed: 15, slaOut: 0 },
+      { name: "Security", p1: 1, p2: 3, p3: 8, closed: 12, slaOut: 1 }
+    ].map((row) => ({ ...row, total: row.p1 + row.p2 + row.p3 })).filter((row) => row.total > 0);
+
+    const EQUIPOS = [
+      { name: "ADC-LA-TC-Soporte-Region ABS", p1: 0, p2: 222, p3: 347, closed: 569, slaOut: 5 },
+      { name: "ADC-LA-SAP Suministros", p1: 0, p2: 4, p3: 505, closed: 509, slaOut: 1 },
+      { name: "ADC-LA-AR-Soporte-Region Buenos Aires", p1: 0, p2: 179, p3: 291, closed: 470, slaOut: 1 },
+      { name: "ADC-LA-SAP Finanzas y Control", p1: 0, p2: 0, p3: 398, closed: 398, slaOut: 13 },
+      { name: "ADC-LA-L2C-ERP_Ventas", p1: 1, p2: 12, p3: 384, closed: 397, slaOut: 3 },
+      { name: "ADC-LA-PE-Soporte IT", p1: 0, p2: 16, p3: 260, closed: 276, slaOut: 2 },
+      { name: "GIO-SAPOps-Basis", p1: 2, p2: 69, p3: 197, closed: 268, slaOut: 22 },
+      { name: "ADC-LA-L2C-CRM_Comercio Digital_PoS", p1: 0, p2: 9, p3: 218, closed: 227, slaOut: 3 },
+      { name: "ADC-LA-AR-Seguridad de IT", p1: 0, p2: 147, p3: 10, closed: 157, slaOut: 0 },
+      { name: "ADC-LA-SAP SD Logística", p1: 0, p2: 7, p3: 130, closed: 137, slaOut: 0 },
+      { name: "ADC-LA-MX-Soporte-Region Centro", p1: 0, p2: 9, p3: 120, closed: 129, slaOut: 3 },
+      { name: "GIO-OPS-Database", p1: 0, p2: 43, p3: 74, closed: 117, slaOut: 7 },
+      { name: "GIO-OPS-Backup & Continuity", p1: 0, p2: 6, p3: 111, closed: 117, slaOut: 1 },
+      { name: "ADC-LA-MX-Seguridad de IT", p1: 0, p2: 83, p3: 13, closed: 96, slaOut: 0 },
+      { name: "ADC-LA-CO-Soporte-Region Teleport", p1: 0, p2: 26, p3: 66, closed: 92, slaOut: 1 },
+      { name: "ADC-LA-EC-Soporte-Region Quito Norte", p1: 0, p2: 54, p3: 33, closed: 87, slaOut: 0 },
+      { name: "ADC-LA-AR-Colaboración", p1: 0, p2: 3, p3: 72, closed: 75, slaOut: 0 },
+      { name: "ADC-LA-SV-Soporte-Region San Salvador", p1: 0, p2: 16, p3: 56, closed: 72, slaOut: 0 },
+      { name: "ADC-LA-SAP BI Comercial", p1: 0, p2: 4, p3: 66, closed: 70, slaOut: 1 },
+      { name: "GIO-OPS-Linux", p1: 1, p2: 27, p3: 40, closed: 68, slaOut: 6 },
+      { name: "ADC-LA-TC-Seguridad de IT", p1: 0, p2: 59, p3: 6, closed: 65, slaOut: 0 },
+      { name: "ADC-LA-SAP RH y OH&S", p1: 0, p2: 1, p3: 45, closed: 46, slaOut: 0 },
+      { name: "AM-LA-Network", p1: 0, p2: 9, p3: 33, closed: 42, slaOut: 0 },
+      { name: "GIO-OPS-Wintel", p1: 0, p2: 18, p3: 20, closed: 38, slaOut: 1 },
+      { name: "ADC-LA-CO-Seguridad de IT", p1: 0, p2: 36, p3: 1, closed: 37, slaOut: 0 },
+      { name: "ADC-LA-EC-Colaboración", p1: 0, p2: 5, p3: 31, closed: 36, slaOut: 0 },
+      { name: "ADC-LA-GU-Soporte-Region", p1: 0, p2: 7, p3: 29, closed: 36, slaOut: 1 },
+      { name: "GIO-SAPOps-API&Integration", p1: 0, p2: 17, p3: 18, closed: 35, slaOut: 0 },
+      { name: "ADC-LA-SAP BI Operaciones Cemento _ Geocycle", p1: 0, p2: 3, p3: 32, closed: 35, slaOut: 2 },
+      { name: "ADC-LA-SAP Operaciones", p1: 0, p2: 7, p3: 24, closed: 31, slaOut: 0 },
+      { name: "ADC-LA-PE-Seguridad de IT", p1: 0, p2: 30, p3: 0, closed: 30, slaOut: 0 },
+      { name: "ADC-LA-PE-Colaboración", p1: 0, p2: 28, p3: 1, closed: 29, slaOut: 0 },
+      { name: "ADC-LA-EC-Seguridad de IT", p1: 0, p2: 27, p3: 2, closed: 29, slaOut: 0 },
+      { name: "GIO-PlatformEngineering", p1: 0, p2: 6, p3: 20, closed: 26, slaOut: 1 },
+      { name: "ADC-LA-TC-Colaboración", p1: 0, p2: 12, p3: 14, closed: 26, slaOut: 0 },
+      { name: "ADC-LA-SAP BI Operaciones RMX", p1: 0, p2: 0, p3: 23, closed: 23, slaOut: 0 },
+      { name: "ADC-LA-CR-Soporte-Region Alajuela", p1: 0, p2: 17, p3: 5, closed: 22, slaOut: 0 },
+      { name: "GIO-OPS-Cloud", p1: 0, p2: 4, p3: 18, closed: 22, slaOut: 0 },
+      { name: "ADC-LA-SAP BI Finanzas", p1: 0, p2: 2, p3: 19, closed: 21, slaOut: 1 },
+      { name: "GIO-OPS-FW & WebProxy", p1: 0, p2: 5, p3: 14, closed: 19, slaOut: 0 },
+      { name: "GIO-Global Development Platform", p1: 0, p2: 11, p3: 8, closed: 19, slaOut: 1 },
+      { name: "Laser - Integration", p1: 0, p2: 5, p3: 13, closed: 18, slaOut: 0 },
+      { name: "GIO-Monitoring & Observability", p1: 0, p2: 1, p3: 17, closed: 18, slaOut: 2 },
+      { name: "ADC-LA-SV-Seguridad de IT", p1: 0, p2: 15, p3: 2, closed: 17, slaOut: 0 },
+      { name: "ADC-LA-EUW y Colaboración Regional", p1: 0, p2: 6, p3: 10, closed: 16, slaOut: 0 },
+      { name: "ADC-LA-CR-Seguridad de IT", p1: 0, p2: 14, p3: 1, closed: 15, slaOut: 0 },
+      { name: "ADC-LA-MX-Colaboración", p1: 0, p2: 11, p3: 2, closed: 13, slaOut: 1 },
+      { name: "ADC-LA-AR-Soporte-Region Cordoba", p1: 0, p2: 3, p3: 10, closed: 13, slaOut: 1 },
+      { name: "ADC-LA-TC-Servicios de Red", p1: 0, p2: 5, p3: 8, closed: 13, slaOut: 0 },
+      { name: "LASER - Controle de Acceso GRC", p1: 1, p2: 3, p3: 8, closed: 12, slaOut: 1 },
+      { name: "ADC-LA-SAP BI Suministros", p1: 0, p2: 0, p3: 11, closed: 11, slaOut: 0 },
+      { name: "ADC-LA-PE-Soporte IT Pacasmayo", p1: 0, p2: 8, p3: 1, closed: 9, slaOut: 0 },
+      { name: "ADC-LA-CO-Colaboración", p1: 0, p2: 5, p3: 3, closed: 8, slaOut: 0 },
+      { name: "ADC-LA-GU-Seguridad de IT", p1: 0, p2: 6, p3: 0, closed: 6, slaOut: 0 },
+      { name: "ADC-LA-SAP BI Logistica", p1: 0, p2: 0, p3: 6, closed: 6, slaOut: 0 },
+      { name: "ADC-LA-GU-Colaboración", p1: 0, p2: 1, p3: 5, closed: 6, slaOut: 0 },
+      { name: "ADC-LA-NI-Seguridad de IT", p1: 0, p2: 6, p3: 0, closed: 6, slaOut: 0 },
+      { name: "ADC-LA-MX-Soporte-Region Apaxco", p1: 0, p2: 1, p3: 4, closed: 5, slaOut: 0 },
+      { name: "GIO-OPS-BLD", p1: 0, p2: 1, p3: 4, closed: 5, slaOut: 3 },
+      { name: "GIO-RSO-EDR", p1: 0, p2: 4, p3: 1, closed: 5, slaOut: 1 },
+      { name: "GIO-Network", p1: 1, p2: 0, p3: 2, closed: 3, slaOut: 0 },
+      { name: "ADC-LA-CR-Soporte-Region Cartago", p1: 0, p2: 3, p3: 0, closed: 3, slaOut: 0 },
+      { name: "ADC-LA-SAP BI Operaciones Agregados", p1: 0, p2: 0, p3: 3, closed: 3, slaOut: 0 },
+      { name: "ADC-LA-CR-Colaboración", p1: 0, p2: 1, p3: 1, closed: 2, slaOut: 0 },
+      { name: "ADC-LA-MX-Soporte-Region Acapulco", p1: 0, p2: 2, p3: 0, closed: 2, slaOut: 0 },
+      { name: "ADC-LA-MX-Soporte-Region Ramos Arizpe", p1: 0, p2: 1, p3: 1, closed: 2, slaOut: 0 },
+      { name: "ADC-LA-EC-Soporte-Region San Eduardo", p1: 0, p2: 0, p3: 2, closed: 2, slaOut: 0 },
+      { name: "ADC-LA-MX-Soporte-Region Tecoman", p1: 0, p2: 0, p3: 1, closed: 1, slaOut: 0 },
+      { name: "ADC-LA-CO-Soporte-Region Puente Aranda", p1: 0, p2: 1, p3: 0, closed: 1, slaOut: 0 },
+      { name: "ADC-LA-Change Managers RH", p1: 0, p2: 1, p3: 0, closed: 1, slaOut: 0 },
+      { name: "ADC-LA-CO-Servicios de Red", p1: 0, p2: 0, p3: 1, closed: 1, slaOut: 0 },
+      { name: "ADC-LA-CR-Servicios de Red", p1: 0, p2: 0, p3: 1, closed: 1, slaOut: 0 },
+      { name: "GIO-SRE", p1: 0, p2: 0, p3: 1, closed: 1, slaOut: 0 },
+      { name: "ADC-LA-SAP BI Recursos Humanos", p1: 0, p2: 0, p3: 1, closed: 1, slaOut: 0 },
+      { name: "GIO-SPOC & Service Control", p1: 0, p2: 1, p3: 0, closed: 1, slaOut: 0 },
+      { name: "ADC-LA-CO-Soporte-Region Nobsa", p1: 0, p2: 1, p3: 0, closed: 1, slaOut: 0 },
+      { name: "ADC-LA-AR-Servicios de Red", p1: 0, p2: 0, p3: 1, closed: 1, slaOut: 0 },
+      { name: "ADC-LA-SV-Colaboración", p1: 0, p2: 1, p3: 0, closed: 1, slaOut: 0 },
+      { name: "ADC-LA-MX-Servicios de Red", p1: 0, p2: 1, p3: 0, closed: 1, slaOut: 0 },
+      { name: "ADC-LA-NI-Soporte-Region Managua", p1: 0, p2: 0, p3: 1, closed: 1, slaOut: 0 },
+      { name: "ADC-LA-Google Groups", p1: 0, p2: 0, p3: 1, closed: 1, slaOut: 0 },
+      { name: "GIO-Global-SOC-Ops", p1: 0, p2: 1, p3: 0, closed: 1, slaOut: 0 },
+      { name: "GIO-SAPOps-Architecture", p1: 0, p2: 1, p3: 0, closed: 1, slaOut: 0 }
+    ].map((row) => ({ ...row, total: row.p1 + row.p2 + row.p3 })).filter((row) => row.total > 0);
+
+    // Placeholders Request/Changes hasta cargar export ServiceNow (misma tipología que Incidents).
+    const OPS_STATUS = ["Open", "Work in Progress", "Closed", "Cancelled"];
+    const OPS_PAISES = [...new Set(COMPANIES.map((c) => c.country))].sort((a, b) => a.localeCompare(b, "es"));
+    const OPS_EQUIPOS = EQUIPOS.map((row) => row.name);
+    const OPS_AREAS = AREAS.map((row) => row.name);
+    const OPS_GRUPOS = OPS_EQUIPOS.slice(); // grupo de asignación = assignment_group
+
+    const INCIDENT_VIEWS = [
+      { id: "general", label: "General Data" },
+      { id: "country", label: "Data por país" },
+      { id: "team", label: "Data por team" },
+      { id: "ytd", label: "Performance YTD" },
+      { id: "trend", label: "Tendencias" }
+    ];
+    const OPS_VIEWS = [
+      { id: "general", label: "General" },
+      { id: "data", label: "Data" },
+      { id: "country", label: "Data por país" },
+      { id: "team", label: "Data por team" },
+      { id: "trend", label: "Tendencias" }
     ];
 
     const state = {
@@ -345,9 +481,15 @@
       view: "general",
       companies: new Set(COMPANIES.map((c) => c.name)),
       countries: new Set(COMPANIES.map((c) => c.country)),
-      priorities: new Set(PRIORITIES.map((p) => p.value))
+      priorities: new Set(PRIORITIES.map((p) => p.value)),
+      equipos: new Set(OPS_EQUIPOS),
+      statuses: new Set(OPS_STATUS),
+      grupos: new Set(OPS_GRUPOS),
+      areas: new Set(OPS_AREAS),
+      opsCountries: new Set(OPS_PAISES)
     };
     let charts = [];
+    let filtersMountedFor = null;
 
     function countryOf(name) {
       const n = name.toLowerCase();
@@ -416,7 +558,9 @@
         country,
         companies: list.length,
         ...sumRows(list, allPriorities)
-      })).sort((a, b) => b.total - a.total || a.country.localeCompare(b.country, "es"));
+      }))
+        .filter((row) => row.total > 0 && row.country !== "Sin dato")
+        .sort((a, b) => b.total - a.total || a.country.localeCompare(b.country, "es"));
     }
 
     function closeRatio(totals) {
@@ -471,13 +615,16 @@
       const slaDetail = sel.allPriorities
         ? `<small class="${sel.totals.slaOut > 0 ? "breach" : ""}">${fmt(sel.totals.slaOut)} fuera de SLA</small>`
         : "<small>No está abierto por prioridad</small>";
-      const reopen = sel.full ? pct(EXTRAS.reopened / COMPANIES.reduce((sum, row) => sum + row.total, 0)) : "—";
+      const grand = COMPANIES.reduce((sum, row) => sum + row.total, 0);
+      const reopen = sel.full && EXTRAS.reopened != null && grand
+        ? pct(EXTRAS.reopened / grand)
+        : "—";
       return `<section class="kpis">
         ${kpi(fmt(sel.totals.total), "Incidentes", "navy")}
         <article class="kpi tone-${tone === "na" ? "navy" : tone}"><b>${pct(slaRatio(sel.totals))}</b><span>Cumplimiento SLA</span>${slaDetail}</article>
-        ${kpi(pct(closeRatio(sel.totals)), "Tasa de cierre", "green", sel.allPriorities ? "" : "No está abierta por prioridad")}
+        ${kpi(pct(closeRatio(sel.totals)), "Tasa de cierre", "green", sel.allPriorities ? "Export = solo cerrados" : "No está abierta por prioridad")}
         ${kpi(fmt(sel.totals.p1), "Incidentes P1", sel.totals.p1 ? "hot" : "navy")}
-        ${kpi(reopen, "Tasa de reapertura", "navy", sel.full ? "" : "Disponible en el consolidado")}
+        ${kpi(reopen, "Tasa de reapertura", "navy", EXTRAS.reopened == null ? "No viene en este export" : "")}
       </section>`;
     }
 
@@ -490,13 +637,15 @@
 
     function generalView(sel) {
       const closed = sel.allPriorities ? fmt(sel.totals.closed) : "—";
-      const progress = sel.full ? fmt(EXTRAS.inProgress) : "—";
-      const reopened = sel.full ? fmt(EXTRAS.reopened) : "—";
-      const reassign = sel.full ? decFmt.format(EXTRAS.reassignAvg) : "—";
+      const progress = sel.full && EXTRAS.inProgress != null ? fmt(EXTRAS.inProgress) : "—";
+      const reopened = sel.full && EXTRAS.reopened != null ? fmt(EXTRAS.reopened) : "—";
+      const reassign = sel.full && EXTRAS.reassignAvg != null ? decFmt.format(EXTRAS.reassignAvg) : "—";
       const chartsHtml = sel.rows.length ? `<section class="grid">
         <article class="card"><h2>Incidentes por prioridad</h2><div class="chart"><canvas id="chartPriority"></canvas></div></article>
         <article class="card"><h2>Top categorías de servicio</h2>
-          ${sel.full ? '<div class="chart"><canvas id="chartCategory"></canvas></div><p class="note">Top categorías cargadas. No suman el total de incidentes.</p>' : '<p class="empty-inline">El detalle por categoría está cargado solo para el consolidado.</p>'}
+          ${CATEGORIES.length
+            ? '<div class="chart"><canvas id="chartCategory"></canvas></div><p class="note">Top categorías cargadas. No suman el total de incidentes.</p>'
+            : '<p class="empty-inline">Este export no trae categoría de servicio.</p>'}
         </article>
       </section>` : '<p class="empty-inline">Ninguna empresa coincide con los filtros.</p>';
       return `${kpis(sel)}
@@ -590,12 +739,36 @@
         ${caveats(sel)}`;
     }
 
+    function namedTable(rows, label) {
+      const list = rows.filter((row) => row.total > 0);
+      if (!list.length) return '<p class="empty-inline">Sin filas con incidentes.</p>';
+      const body = list.map((row) => `<tr>
+        <td>${esc(row.name)}</td>
+        <td>${fmt(row.total)}</td>
+        <td>${fmt(row.closed)}</td>
+        ${slaCell(row)}
+        <td>${fmt(row.p1)}</td>
+        <td>${fmt(row.p2)}</td>
+        <td>${fmt(row.p3)}</td>
+        <td>${mixBar(row)}</td>
+      </tr>`).join("");
+      return `<div class="tw"><table>
+        <thead><tr>
+          <th>${esc(label)}</th><th>Incidentes</th><th>Cerrados</th>
+          <th>Fuera de SLA</th><th>Cumplimiento SLA</th>
+          <th>P1</th><th>P2</th><th>P3</th><th>Mezcla</th>
+        </tr></thead>
+        <tbody>${body}</tbody>
+      </table></div>`;
+    }
+
     function teamView() {
-      return `<article class="card empty-state">
-        <p class="eyebrow">Data por team</p>
-        <h2>Sin datos cargados</h2>
-        <p class="note">Esta vista espera el export de ServiceNow. El corte por team no está en los datos actuales.</p>
-      </article>`;
+      return `<article class="card">
+          <h2>Cómo se lee esta vista</h2>
+          <p class="note"><strong>Equipo</strong> = assignment_group de ServiceNow. <strong>Área</strong> = campo team del export (Local IT, I&amp;O, L2C…). Solo se listan filas con incidentes &gt; 0.</p>
+        </article>
+        <article class="card"><h2>Por área (team)</h2>${namedTable(AREAS, "Área")}</article>
+        <article class="card"><h2>Por equipo (assignment group)</h2>${namedTable(EQUIPOS, "Equipo")}</article>`;
     }
 
     function ytdView(sel) {
@@ -604,7 +777,7 @@
       const series = sel.full ? `<article class="card">
           <h2>Acumulado de la serie mensual</h2>
           <div class="chart tall"><canvas id="chartYtd"></canvas></div>
-          <p class="note">La serie mensual suma ${fmt(monthSum)} incidentes. El total por empresa es ${fmt(COMPANIES.reduce((sum, row) => sum + row.total, 0))}; la diferencia no está abierta por mes.</p>
+          <p class="note">La serie mensual suma ${fmt(monthSum)} incidentes (ene–nov). El total por empresa es ${fmt(COMPANIES.reduce((sum, row) => sum + row.total, 0))}.</p>
         </article>` : `<article class="card"><p class="empty-inline">La serie mensual está cargada solo para el consolidado.</p></article>`;
       return `${kpis(sel)}
         <article class="card"><h2>Ranking por país</h2><div class="chart" id="ytdChartBox"><canvas id="chartYtdCountry"></canvas></div></article>
@@ -630,7 +803,7 @@
       return `<article class="card">
           <h2>Evolución mensual de incidentes</h2>
           <div class="chart tall"><canvas id="chartTrend"></canvas></div>
-          <p class="note">Enero a septiembre. La serie suma ${fmt(monthSum)} incidentes y el total por empresa es ${fmt(COMPANIES.reduce((sum, row) => sum + row.total, 0))}.</p>
+          <p class="note">Enero a noviembre 2026. La serie suma ${fmt(monthSum)} incidentes y el total por empresa es ${fmt(COMPANIES.reduce((sum, row) => sum + row.total, 0))}.</p>
         </article>
         <article class="card"><h2>Detalle mensual</h2>
           <div class="tw"><table><thead><tr><th>Mes</th><th>Incidentes</th><th>Acumulado</th></tr></thead><tbody>${body}</tbody></table></div>
@@ -645,15 +818,81 @@
       </article>`;
     }
 
+    function opsNoun() {
+      return state.module === "request" ? "requests" : "changes";
+    }
+
+    function opsViewBody(title, detail) {
+      return `<article class="card empty-state">
+        <p class="eyebrow">${esc(state.module === "request" ? "Request" : "Changes")} · ${esc(title)}</p>
+        <h2>Sin datos cargados</h2>
+        <p class="note">${esc(detail)} Los filtros (Equipo, País, Status, Grupo de asignación, Área) ya usan la misma estructura que Incidents; se activarán con el export de ServiceNow (${opsNoun()}).</p>
+        <p class="note"><strong>Equipo</strong> y <strong>Grupo de asignación</strong> = assignment_group. <strong>Área</strong> = team.</p>
+      </article>`;
+    }
+
+    function opsView() {
+      const map = {
+        general: ["General", "Resumen KPI del periodo."],
+        data: ["Data", "Detalle tabular y cortes por status / grupo."],
+        country: ["Data por país", "Distribución por país / ubicación."],
+        team: ["Data por team", "Corte por equipo (assignment group) y área (team)."],
+        trend: ["Tendencias", "Serie mensual de creados y cerrados."]
+      };
+      const [title, detail] = map[state.view] || map.general;
+      const filtersOn = [
+        `${state.equipos.size} equipos`,
+        `${state.opsCountries.size} países`,
+        `${state.statuses.size} status`,
+        `${state.grupos.size} grupos`,
+        `${state.areas.size} áreas`
+      ].join(" · ");
+      return `<p class="summary">${esc(filtersOn)}</p>${opsViewBody(title, detail)}`;
+    }
+
     function renderMain() {
       const root = document.getElementById("main");
       if (state.module !== "incidents") {
-        root.innerHTML = emptyModule(state.module === "request" ? "Request" : "Changes");
+        root.innerHTML = opsView();
         return;
       }
       const sel = selection();
       const views = { general: generalView, country: countryView, team: teamView, ytd: ytdView, trend: trendView };
       root.innerHTML = `<p class="summary">${esc(scopeLine(sel))}</p>${views[state.view](sel)}`;
+    }
+
+    function syncChrome() {
+      const isInc = state.module === "incidents";
+      const sub = document.getElementById("period-sub");
+      if (isInc) sub.textContent = "Incidentes cerrados · enero a noviembre 2026";
+      else if (state.module === "request") sub.textContent = "Request · misma estructura de filtros que Incidents";
+      else sub.textContent = "Changes · misma estructura de filtros que Incidents";
+
+      document.getElementById("ms-company").hidden = !isInc;
+      document.getElementById("ms-priority").hidden = !isInc;
+      document.getElementById("ms-country").hidden = false;
+      document.getElementById("ms-equipo").hidden = isInc;
+      document.getElementById("ms-status").hidden = isInc;
+      document.getElementById("ms-grupo").hidden = isInc;
+      document.getElementById("ms-area").hidden = isInc;
+
+      const views = isInc ? INCIDENT_VIEWS : OPS_VIEWS;
+      if (!views.some((v) => v.id === state.view)) state.view = "general";
+      const bar = document.getElementById("subtabs");
+      bar.innerHTML = views.map((v) =>
+        `<button type="button" role="tab" data-view="${v.id}" aria-selected="${v.id === state.view ? "true" : "false"}"${v.id === state.view ? ' class="on"' : ""}>${esc(v.label)}</button>`
+      ).join("");
+      bar.querySelectorAll("[data-view]").forEach((button) => {
+        button.addEventListener("click", () => {
+          state.view = button.dataset.view;
+          apply();
+        });
+      });
+
+      if (filtersMountedFor !== state.module) {
+        mountFilters();
+        filtersMountedFor = state.module;
+      }
     }
 
     function chartLabel(name) {
@@ -838,14 +1077,25 @@
     }
 
     function updateFilters() {
-      syncMulti("ms-company", state.companies, new Map(COMPANIES.map((company) => [company.name, companyCount(company)])));
-      const allCountries = [...new Set(COMPANIES.map((company) => company.country))];
-      syncMulti("ms-country", state.countries, new Map(allCountries.map((country) => [country, countryCount(country)])));
-      syncMulti("ms-priority", state.priorities, new Map(PRIORITIES.map((priority) => [priority.value, priorityCount(priority.key)])));
-      document.querySelectorAll("#ms-company [data-opt]").forEach((row) => {
-        const company = COMPANIES.find((item) => item.name === row.querySelector("input").value);
-        row.style.opacity = state.countries.has(company.country) ? "1" : "0.45";
-      });
+      if (state.module === "incidents") {
+        if (!document.getElementById("ms-company").querySelector(".ms-btn")) return;
+        syncMulti("ms-company", state.companies, new Map(COMPANIES.map((company) => [company.name, companyCount(company)])));
+        const allCountries = [...new Set(COMPANIES.map((company) => company.country))];
+        syncMulti("ms-country", state.countries, new Map(allCountries.map((country) => [country, countryCount(country)])));
+        syncMulti("ms-priority", state.priorities, new Map(PRIORITIES.map((priority) => [priority.value, priorityCount(priority.key)])));
+        document.querySelectorAll("#ms-company [data-opt]").forEach((row) => {
+          const company = COMPANIES.find((item) => item.name === row.querySelector("input").value);
+          if (company) row.style.opacity = state.countries.has(company.country) ? "1" : "0.45";
+        });
+        return;
+      }
+      const one = (list) => new Map(list.map((v) => [v, 0]));
+      if (!document.getElementById("ms-equipo").querySelector(".ms-btn")) return;
+      syncMulti("ms-equipo", state.equipos, one(OPS_EQUIPOS));
+      syncMulti("ms-country", state.opsCountries, one(OPS_PAISES));
+      syncMulti("ms-status", state.statuses, one(OPS_STATUS));
+      syncMulti("ms-grupo", state.grupos, one(OPS_GRUPOS));
+      syncMulti("ms-area", state.areas, one(OPS_AREAS));
     }
 
     function closeMenus() {
@@ -856,9 +1106,17 @@
     }
 
     function resetFilters() {
-      state.companies = new Set(COMPANIES.map((company) => company.name));
-      state.countries = new Set(COMPANIES.map((company) => company.country));
-      state.priorities = new Set(PRIORITIES.map((priority) => priority.value));
+      if (state.module === "incidents") {
+        state.companies = new Set(COMPANIES.map((company) => company.name));
+        state.countries = new Set(COMPANIES.map((company) => company.country));
+        state.priorities = new Set(PRIORITIES.map((priority) => priority.value));
+      } else {
+        state.equipos = new Set(OPS_EQUIPOS);
+        state.opsCountries = new Set(OPS_PAISES);
+        state.statuses = new Set(OPS_STATUS);
+        state.grupos = new Set(OPS_GRUPOS);
+        state.areas = new Set(OPS_AREAS);
+      }
       apply();
     }
 
@@ -887,7 +1145,8 @@
         button.classList.toggle("on", on);
         button.setAttribute("aria-selected", on ? "true" : "false");
       });
-      document.querySelectorAll("header [data-view]").forEach((button) => {
+      syncChrome();
+      document.querySelectorAll("#subtabs [data-view]").forEach((button) => {
         const on = button.dataset.view === state.view;
         button.classList.toggle("on", on);
         button.setAttribute("aria-selected", on ? "true" : "false");
@@ -937,7 +1196,7 @@
         cover.addShape("rect", { x: 0, y: 0, w: 0.18, h: 7.5, fill: { color: "94C12E" } });
         cover.addText("HOLCIM", { x: 0.8, y: 1.8, w: 10, h: 0.3, fontFace: "Montserrat", fontSize: 14, color: "94C12E", bold: true, charSpacing: 2 });
         cover.addText("LA - Monthly Operations Report", { x: 0.8, y: 2.25, w: 11, h: 0.7, fontFace: "Montserrat", fontSize: 32, color: "FFFFFF", bold: true });
-        cover.addText("Incidentes · enero a septiembre", { x: 0.8, y: 3.1, w: 10, h: 0.35, fontFace: "Montserrat", fontSize: 16, color: "04BBF1" });
+        cover.addText("Incidentes cerrados · enero a noviembre 2026", { x: 0.8, y: 3.1, w: 10, h: 0.35, fontFace: "Montserrat", fontSize: 16, color: "04BBF1" });
         cover.addText(scopeLine(sel), { x: 0.8, y: 3.7, w: 11, h: 0.4, fontFace: "Montserrat", fontSize: 14, color: "FFFFFF" });
         cover.addText("Request y Changes: sin datos cargados", { x: 0.8, y: 6.6, w: 10, h: 0.3, fontFace: "Montserrat", fontSize: 12, color: "FFFFFF" });
 
@@ -994,28 +1253,71 @@
       }
     }
 
+    function soloOps(setKey, value, universe) {
+      state[setKey] = new Set([value]);
+      apply();
+    }
+
     function mountFilters() {
       const countries = [...new Set(COMPANIES.map((company) => company.country))].sort((a, b) => a.localeCompare(b, "es"));
-      mountMulti("ms-company", {
-        label: "Empresa",
-        placeholder: "Buscar empresa",
-        options: COMPANIES.map((company) => ({ value: company.name, label: company.name, search: `${company.name} ${company.country}` })),
-        selected: () => state.companies,
-        onSolo: soloCompany
+      if (state.module === "incidents") {
+        mountMulti("ms-company", {
+          label: "Empresa",
+          placeholder: "Buscar empresa",
+          options: COMPANIES.map((company) => ({ value: company.name, label: company.name, search: `${company.name} ${company.country}` })),
+          selected: () => state.companies,
+          onSolo: soloCompany
+        });
+        mountMulti("ms-country", {
+          label: "País",
+          placeholder: "Buscar país",
+          options: countries.map((country) => ({ value: country, label: country })),
+          selected: () => state.countries,
+          onSolo: soloCountry
+        });
+        mountMulti("ms-priority", {
+          label: "Prioridad",
+          placeholder: "Buscar prioridad",
+          options: PRIORITIES.map((priority) => ({ value: priority.value, label: priority.label })),
+          selected: () => state.priorities,
+          onSolo: soloPriority
+        });
+        return;
+      }
+      mountMulti("ms-equipo", {
+        label: "Equipo",
+        placeholder: "Buscar equipo (assignment group)",
+        options: OPS_EQUIPOS.map((name) => ({ value: name, label: name })),
+        selected: () => state.equipos,
+        onSolo: (v) => soloOps("equipos", v)
       });
       mountMulti("ms-country", {
         label: "País",
         placeholder: "Buscar país",
-        options: countries.map((country) => ({ value: country, label: country })),
-        selected: () => state.countries,
-        onSolo: soloCountry
+        options: OPS_PAISES.map((country) => ({ value: country, label: country })),
+        selected: () => state.opsCountries,
+        onSolo: (v) => soloOps("opsCountries", v)
       });
-      mountMulti("ms-priority", {
-        label: "Prioridad",
-        placeholder: "Buscar prioridad",
-        options: PRIORITIES.map((priority) => ({ value: priority.value, label: priority.label })),
-        selected: () => state.priorities,
-        onSolo: soloPriority
+      mountMulti("ms-status", {
+        label: "Status",
+        placeholder: "Buscar status",
+        options: OPS_STATUS.map((status) => ({ value: status, label: status })),
+        selected: () => state.statuses,
+        onSolo: (v) => soloOps("statuses", v)
+      });
+      mountMulti("ms-grupo", {
+        label: "Grupo de asignación",
+        placeholder: "Buscar grupo",
+        options: OPS_GRUPOS.map((name) => ({ value: name, label: name })),
+        selected: () => state.grupos,
+        onSolo: (v) => soloOps("grupos", v)
+      });
+      mountMulti("ms-area", {
+        label: "Área",
+        placeholder: "Buscar área (team)",
+        options: OPS_AREAS.map((name) => ({ value: name, label: name })),
+        selected: () => state.areas,
+        onSolo: (v) => soloOps("areas", v)
       });
     }
 
@@ -1028,17 +1330,16 @@
     document.querySelectorAll("header [data-module]").forEach((button) => {
       button.addEventListener("click", () => {
         state.module = button.dataset.module;
-        apply();
-      });
-    });
-    document.querySelectorAll("header [data-view]").forEach((button) => {
-      button.addEventListener("click", () => {
-        state.view = button.dataset.view;
+        state.view = "general";
+        filtersMountedFor = null;
         apply();
       });
     });
     document.getElementById("reset").addEventListener("click", resetFilters);
     document.getElementById("export").addEventListener("click", exportPpt);
+    document.getElementById("export-pdf").addEventListener("click", () => {
+      window.print();
+    });
     document.addEventListener("click", (event) => {
       if (!event.target.closest(".ms")) closeMenus();
     });
@@ -1050,7 +1351,6 @@
       if (company.p1 + company.p2 + company.p3 !== company.total) console.error("El total no cuadra", company.name);
     });
 
-    mountFilters();
     apply();
   </script>
 </body>
