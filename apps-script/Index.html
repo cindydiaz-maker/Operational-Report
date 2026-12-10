@@ -751,6 +751,7 @@
           <div id="rq-ms-equipo"></div>
           <div id="rq-ms-country"></div>
           <div id="rq-ms-status"></div>
+          <div id="rq-ms-grupo"></div>
           <div id="rq-ms-area"></div>
           <button type="button" class="textbtn" id="rqReset">Restablecer</button>
         </div>
@@ -789,6 +790,7 @@
           <div id="ch-ms-equipo"></div>
           <div id="ch-ms-country"></div>
           <div id="ch-ms-status"></div>
+          <div id="ch-ms-grupo"></div>
           <div id="ch-ms-area"></div>
           <button type="button" class="textbtn" id="chReset">Restablecer</button>
         </div>
@@ -1280,6 +1282,7 @@
         data: null,
         view: 'general',
         equipos: null,
+        grupos: null,
         countries: null,
         statuses: null,
         areas: null,
@@ -1290,6 +1293,7 @@
         data: null,
         view: 'general',
         equipos: null,
+        grupos: null,
         countries: null,
         statuses: null,
         areas: null,
@@ -1813,10 +1817,16 @@
       function pick(list, selected) {
         return (list || []).filter(function (r) { return selected.has(r.name) && r.total > 0; });
       }
+      // Equipo y Grupo de asignación = assignment_group; se cruzan si ambos filtros están activos.
+      var grupos = st.grupos || st.equipos;
+      var equipos = (data.equipos || []).filter(function (r) {
+        return r.total > 0 && st.equipos.has(r.name) && grupos.has(r.name);
+      });
       return {
         kpis: data.kpis || { created: 0, closed: 0, active: 0 },
         statuses: pick(data.statuses, st.statuses),
-        equipos: pick(data.equipos, st.equipos),
+        equipos: equipos,
+        grupos: equipos,
         areas: pick(data.areas, st.areas),
         countries: pick(data.countries, st.countries),
         months: data.months || [],
@@ -1824,6 +1834,7 @@
         kind: data.kind,
         full: st.statuses.size === (data.statuses || []).length &&
           st.equipos.size === (data.equipos || []).length &&
+          grupos.size === (data.equipos || []).length &&
           st.areas.size === (data.areas || []).length &&
           st.countries.size === (data.countries || []).length
       };
@@ -1890,11 +1901,13 @@
       syncMulti(prefix + '-ms-equipo', st.equipos, new Map((data.equipos || []).map(function (r) { return [r.name, r.total]; })));
       syncMulti(prefix + '-ms-country', st.countries, new Map((data.countries || []).map(function (r) { return [r.name, r.total]; })));
       syncMulti(prefix + '-ms-status', st.statuses, new Map((data.statuses || []).map(function (r) { return [r.name, r.total]; })));
+      syncMulti(prefix + '-ms-grupo', st.grupos, new Map((data.equipos || []).map(function (r) { return [r.name, r.total]; })));
       syncMulti(prefix + '-ms-area', st.areas, new Map((data.areas || []).map(function (r) { return [r.name, r.total]; })));
 
       document.getElementById(prefix + 'Scope').textContent =
         'YTD ' + (sel.year || '') + ' · Created ' + fmt(sel.kpis.created) +
-        ' · Closed ' + fmt(sel.kpis.closed) + ' · Active ' + fmt(sel.kpis.active);
+        ' · Closed ' + fmt(sel.kpis.closed) + ' · Active ' + fmt(sel.kpis.active) +
+        ' · Equipo = assignment_group · Área = team';
 
       var html = '';
       if (st.view === 'general') {
@@ -1908,8 +1921,9 @@
           '<section class="ops-grid2">' +
           '<article class="ops-card"><h3>Por status</h3><div class="ops-chart"><canvas id="' + prefix + 'ChartStatus"></canvas></div></article>' +
           '<article class="ops-card"><h3>Cómo se lee</h3>' +
-          '<p class="note-inline">Misma estructura que Incidents. <b>Equipo</b> = assignment_group. <b>Área</b> = team. ' +
-          'Los filtros Equipo / País / Status / Área aplican a las tablas y gráficas de detalle. Los KPI Created/Closed/Active son YTD del consolidado.</p></article>' +
+          '<p class="note-inline">Misma estructura que Incidents. Filtros: Equipo, País, Status, Grupo de asignación, Área. ' +
+          '<b>Equipo</b> y <b>Grupo de asignación</b> = assignment_group. <b>Área</b> = team. ' +
+          'PDF y PowerPoint arriba. Subtabs: General, Data, Data por país, Data por team, Tendencias.</p></article>' +
           '</section>' +
           '<article class="ops-card"><h3>Detalle por status</h3>' + countTableHtml(sel.statuses, 'Status') + '</article>';
       } else if (st.view === 'data') {
@@ -1945,6 +1959,7 @@
       var prefix = mod === 'request' ? 'rq' : 'ch';
       var data = st.data;
       st.equipos = new Set((data.equipos || []).map(function (r) { return r.name; }));
+      st.grupos = new Set((data.equipos || []).map(function (r) { return r.name; }));
       st.countries = new Set((data.countries || []).map(function (r) { return r.name; }));
       st.statuses = new Set((data.statuses || []).map(function (r) { return r.name; }));
       st.areas = new Set((data.areas || []).map(function (r) { return r.name; }));
@@ -1962,6 +1977,7 @@
       remount(prefix + '-ms-equipo', 'Equipo', data.equipos, function () { return st.equipos; }, function (s) { st.equipos = s; });
       remount(prefix + '-ms-country', 'País', data.countries, function () { return st.countries; }, function (s) { st.countries = s; });
       remount(prefix + '-ms-status', 'Status', data.statuses, function () { return st.statuses; }, function (s) { st.statuses = s; });
+      remount(prefix + '-ms-grupo', 'Grupo de asignación', data.equipos, function () { return st.grupos; }, function (s) { st.grupos = s; });
       remount(prefix + '-ms-area', 'Área', data.areas, function () { return st.areas; }, function (s) { st.areas = s; });
       st.filtersMounted = true;
     }
@@ -2126,6 +2142,7 @@
       var st = modules.request;
       if (!st.data) return;
       st.equipos = new Set((st.data.equipos || []).map(function (r) { return r.name; }));
+      st.grupos = new Set((st.data.equipos || []).map(function (r) { return r.name; }));
       st.countries = new Set((st.data.countries || []).map(function (r) { return r.name; }));
       st.statuses = new Set((st.data.statuses || []).map(function (r) { return r.name; }));
       st.areas = new Set((st.data.areas || []).map(function (r) { return r.name; }));
@@ -2135,6 +2152,7 @@
       var st = modules.changes;
       if (!st.data) return;
       st.equipos = new Set((st.data.equipos || []).map(function (r) { return r.name; }));
+      st.grupos = new Set((st.data.equipos || []).map(function (r) { return r.name; }));
       st.countries = new Set((st.data.countries || []).map(function (r) { return r.name; }));
       st.statuses = new Set((st.data.statuses || []).map(function (r) { return r.name; }));
       st.areas = new Set((st.data.areas || []).map(function (r) { return r.name; }));
