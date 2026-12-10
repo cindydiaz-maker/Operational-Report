@@ -486,7 +486,6 @@
         cyberSaveFail: 'No se pudo guardar',
         cyberUpdated: function (u) { return u ? ('Actualizado: ' + u) : 'Sin guardar aún'; },
         cyberPlaceholder: 'Escribe aquí el highlight de cybersecurity del mes…',
-        core: function (m, y) { return 'Disponibilidad Core Systems & network – ' + m + ' ' + y; },
         building: 'Cajita en construcción',
         highlightsPending: '<b>Highlights</b> — pendiente',
         highlightsInc: '<b>Highlights</b> — ver pestaña Incidents',
@@ -543,7 +542,6 @@
         cyberSaveFail: 'Could not save',
         cyberUpdated: function (u) { return u ? ('Updated: ' + u) : 'Not saved yet'; },
         cyberPlaceholder: 'Write this month’s cybersecurity highlight…',
-        core: function (m, y) { return 'Core Systems & network availability – ' + m + ' ' + y; },
         building: 'Box under construction',
         highlightsPending: '<b>Highlights</b> — pending',
         highlightsInc: '<b>Highlights</b> — see Incidents tab',
@@ -699,7 +697,6 @@
         card(x.changes(d.year), x.changesHint, chBody, x.highlightsCh),
         card(x.requests(d.year), x.requestsHint, rqBody, x.highlightsRq),
         card(x.cyber(month, d.year), x.cyberHint, cyberBody, x.highlightsCyber),
-        card(x.core(month, d.year), '', placeholderBody(x.building), x.highlightsPending),
       ].join('');
 
       bindCyberEditor();

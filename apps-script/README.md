@@ -55,6 +55,7 @@ Memorias: [docs/APPS-SCRIPT.md](../docs/APPS-SCRIPT.md) · [docs/ARQUITECTURA.md
 | Incidents | `sn_incident` | Total YTD (`opened_at`); SLA % / Out of SLA en cerrados (`made_sla === false`) |
 | Changes | `sn_change_request` | Created / Closed / Active YTD |
 | Requests | `sn_sc_task` | Created / Closed / Active YTD |
-| Projects, Cybersecurity, Core Systems | — | Placeholder |
+| Projects | — | Placeholder |
+| Cybersecurity | propiedad `SUMMARY_CYBER_COMMENT` | Comentario manual editable |
 
 Zona horaria: `America/Bogota`.
