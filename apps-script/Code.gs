@@ -1,90 +1,784 @@
+// ==================== Config ====================
 /**
- * LA - Monthly Operations Report: servidor de Google Apps Script.
- *
- * Lee ServiceNow con la API REST y le entrega a Index.html solo totales.
- * Ninguna credencial ni query vive en este archivo: todo sale de las
- * propiedades del script (Configuración del proyecto > Propiedades de script).
- *
- * Propiedades necesarias:
- *   SN_INSTANCE         host sin https://, por ejemplo miempresa.service-now.com
- *   SN_USER             usuario de integración de solo lectura
- *   SN_PASSWORD         clave de ese usuario
- *   SN_QUERY_INCIDENTS  query codificado de incident (opcional hasta tenerlo)
- *   SN_QUERY_REQUEST    query codificado de request (opcional hasta tenerlo)
- *   SN_QUERY_CHANGES    query codificado de change_request
+ * Constantes de ServiceNow usadas en las consultas (sys_id y patrones de nombre).
+ * Las credenciales van en las propiedades del script (SN_USER, SN_PASSWORD).
  */
+const SN_CONFIG = {
+  // Centro de servicio IT Latinoamérica (u_itsc / u_affected_service_centers)
+  ITS_C_LA: '58d8c18e2bfea100e653224e59da15a0',
 
-var MODULOS = {
-  incidents: { tabla: "incident", propiedad: "SN_QUERY_INCIDENTS" },
-  request: { tabla: "sc_request", propiedad: "SN_QUERY_REQUEST" },
-  changes: { tabla: "change_request", propiedad: "SN_QUERY_CHANGES" }
+  // Empresas. Van unidas con OR, el orden no cambia el resultado.
+  COMPANY_ABSC_ID: '046ec7dd6ff87900d7aa2e82be3ee4df',
+  COMPANY_ADC_ID: '99c2259adb7a5490458262a916961967',
+
+  // Grupos
+  GROUP_NETWORK_ID: '43212c28db03b30407b7174b0696193c',
+  GROUP_GRC_ID: 'ea02abbe4fd2860093e310ee0310c72e',
+
+  // Equipos (assignment_group.u_team)
+  TEAM_LOCAL_SUPPORT: 'ADC - LA IT Local Support',
+  TEAM_APPLICATIONS: 'ADC - Applications',
+  TEAM_ITSEC: 'ADC - ITSEC', // sc_task
+  TEAM_ITSM: 'ADC - ITSM',   // sc_task
+
+  // Changes
+  CATALOG_LA_ID: 'f4d0cb982b636100e653224e59da1569',          // LA Catalog
+  GROUP_SN_SUPPORT_T2_ID: '43a18c7ddb00cdd423c38985329619f0', // Global-ServiceNow-Support-T2
+  USER_NESSUS_ID: '1fbb9f084f0a3ec090bfca1f0310c75f',         // Nessus Security Center
+  CHANGE_STATES: '13,22,30,23,24,25,32,26,27',
+  MSP_GROUP_PATTERN: 'MSP',
+
+  // Tomados de los valores fijos de la consulta de sc_task ("Holcim" y "GIO").
+  COMPANY_PREFIX: 'Holcim',
+  GROUP_GIO_PREFIX: 'GIO',
+
+  // Prefijo de grupos LA: cada tabla trae su propio valor.
+  GROUP_PREFIX_INCIDENT: 'ADC-LA-',
+  GROUP_PREFIX_TASK: 'ADC-LA',
+
+  // Incidentes, bloque GIO
+  EXCLUDED_GROUP_PATTERN: 'MSP',
+  DESCRIPTION_REGION: 'LATAM',
+
+  // sc_task: exclusiones por nombre de grupo (NOT LIKE = "no contiene", sin distinguir mayúsculas)
+  GROUP_EXCLUSION_1: 'ku',  // bloque soporte local
+  GROUP_EXCLUSION_2: 'NA',  // bloque ITSM
+  GROUP_EXCLUSION_3: 'MSP', // bloque GIO
 };
 
-function doGet() {
-  return HtmlService.createHtmlOutputFromFile("Index")
-    .setTitle("LA - Monthly Operations Report");
+
+// ==================== Queries ====================
+/**
+ * Encoded queries de ServiceNow por tabla.
+ *
+ * Cada tabla es una lista de BLOQUES que se unen con ^NQ (OR entre bloques).
+ * Dentro de un bloque las condiciones son AND; una condición que empieza con "OR"
+ * se une con OR a la anterior:  a ^ b ^ORc   =>   a AND (b OR c)
+ *
+ * ${NOMBRE} se reemplaza con SN_CONFIG; ${DATE_FROM}/${DATE_TO} con el rango de fechas.
+ */
+const SN_QUERIES = {
+  incident: [
+    // 1. Soporte local LA
+    [
+      snRange_('opened_at'),
+      'assignment_group.u_itsc=${ITS_C_LA}',
+      'assignment_group.u_team=${TEAM_LOCAL_SUPPORT}',
+      'companySTARTSWITH${COMPANY_PREFIX}',
+      'ORcompany=${COMPANY_ABSC_ID}',
+      'ORcompany=${COMPANY_ADC_ID}',
+      'assignment_groupSTARTSWITH${GROUP_PREFIX_INCIDENT}',
+      'ORassignment_groupLIKE- Soporte',
+      'ORassignment_groupLIKE- Colaboración',
+      'ORassignment_groupLIKE- Seguridad de IT',
+      'ORassignment_group=${GROUP_NETWORK_ID}',
+    ],
+    // 2. Aplicaciones
+    [
+      'assignment_group.u_team=${TEAM_APPLICATIONS}',
+      snRange_('sys_created_on'),
+    ],
+    // 3. GRC
+    [
+      snRange_('sys_created_on'),
+      'assignment_group=${GROUP_GRC_ID}',
+    ],
+    // 4. Grupos globales GIO que atienden LA
+    [
+      snRange_('sys_created_on'),
+      'assignment_groupSTARTSWITH${GROUP_GIO_PREFIX}',
+      'state!=9',
+      'assignment_groupNOT LIKE${EXCLUDED_GROUP_PATTERN}',
+      'u_affected_service_centersLIKE${ITS_C_LA}',
+      'ORu_itsc=${ITS_C_LA}',
+      'ORshort_descriptionLIKE${DESCRIPTION_REGION}',
+      'ORcmdb_ci.u_itsc=${ITS_C_LA}',
+    ],
+  ],
+
+  change_request: [
+    // A. Catálogo LA
+    [
+      'u_catalog=${CATALOG_LA_ID}',
+      'u_master_change_request=false',
+      snRange_('sys_created_on'),
+      'u_assignment_group!=${GROUP_SN_SUPPORT_T2_ID}',
+      'requested_by!=${USER_NESSUS_ID}',
+      'u_assignment_groupNOT LIKE${MSP_GROUP_PATTERN}',
+    ],
+    // B. Otros catálogos que afectan al centro de servicio LA, en ciertos estados
+    [
+      snRange_('sys_created_on'),
+      'stateIN${CHANGE_STATES}',
+      'u_assignment_groupNOT LIKE${MSP_GROUP_PATTERN}',
+      'u_master_change_request=false',
+      'u_affected_service_centersLIKE${ITS_C_LA}',
+      'ORcmdb_ci.u_itsc=${ITS_C_LA}',
+    ],
+  ],
+
+  sc_task: [
+    // 1. Soporte local LA (empresa del "requested_for" del request)
+    [
+      snRange_('sys_created_on'),
+      'assignment_group.u_itsc=${ITS_C_LA}',
+      'assignment_group.u_team=${TEAM_LOCAL_SUPPORT}',
+      'assignment_groupNOT LIKE${GROUP_EXCLUSION_1}',
+      'request_item.request.requested_for.companySTARTSWITH${COMPANY_PREFIX}',
+      'ORrequest_item.request.requested_for.company=${COMPANY_ABSC_ID}',
+      'ORrequest_item.request.requested_for.company=${COMPANY_ADC_ID}',
+      'assignment_groupSTARTSWITH${GROUP_PREFIX_TASK}',
+      'ORassignment_groupLIKE- Soporte',
+      'ORassignment_groupLIKE- Colaboración',
+      'ORassignment_groupLIKE- Seguridad de IT',
+      'ORassignment_group=${GROUP_NETWORK_ID}',
+    ],
+    // 2. ITSEC: grupo GRC
+    [
+      'assignment_group.u_itsc=${ITS_C_LA}',
+      'assignment_group.u_team=${TEAM_ITSEC}',
+      'assignment_group=${GROUP_GRC_ID}',
+      snRange_('sys_created_on'),
+    ],
+    // 3. ITSM
+    [
+      snRange_('sys_created_on'),
+      'assignment_group.u_team=${TEAM_ITSM}',
+      'assignment_groupNOT LIKE${GROUP_EXCLUSION_2}',
+    ],
+    // 4. Aplicaciones
+    [
+      snRange_('sys_created_on'),
+      'assignment_group.u_team=${TEAM_APPLICATIONS}',
+    ],
+    // 5. Grupos globales GIO que atienden LA
+    [
+      'assignment_groupSTARTSWITH${GROUP_GIO_PREFIX}',
+      'assignment_groupNOT LIKE${GROUP_EXCLUSION_3}',
+      snRange_('sys_created_on'),
+      'u_itsc=${ITS_C_LA}',
+      'ORcmdb_ci.u_itsc=${ITS_C_LA}',
+    ],
+  ],
+};
+
+/** Rango [DATE_FROM, DATE_TO) sobre un campo de fecha. */
+function snRange_(field) {
+  return field + ">=javascript:gs.dateGenerate('${DATE_FROM}','00:00:00')" +
+    '^' + field + "<javascript:gs.dateGenerate('${DATE_TO}','00:00:00')";
 }
 
-/** Llamada desde Index.html con google.script.run.getReport(). */
-function getReport() {
-  var salida = {};
-  Object.keys(MODULOS).forEach(function (nombre) {
-    var modulo = MODULOS[nombre];
-    var query = leerPropiedad_(modulo.propiedad, false);
-    if (!query) {
-      salida[nombre] = { ok: false, motivo: "Sin query" };
+/**
+ * Construye la encoded query de una tabla.
+ * @param {string} table  'incident' | 'change_request' | 'sc_task'
+ * @param {Object} [opts]
+ * @param {number} [opts.year]         Año a consultar (por defecto el actual).
+ * @param {string} [opts.from]         'yyyy-MM-dd' inclusivo (tiene prioridad sobre year).
+ * @param {string} [opts.to]           'yyyy-MM-dd' exclusivo.
+ * @param {string} [opts.updatedSince] 'yyyy-MM-dd HH:mm:ss': solo registros modificados desde ahí (carga incremental).
+ * @return {string}
+ */
+function buildSnQuery(table, opts) {
+  return buildSnBlockQueries(table, opts).join('^NQ');
+}
+
+/**
+ * Igual que buildSnQuery pero devuelve cada bloque por separado.
+ * La sincronización consulta bloque por bloque: la consulta completa no cabe en el límite
+ * de 2 KB de URL de UrlFetchApp. Los duplicados entre bloques se eliminan al guardar.
+ * @return {string[]}
+ */
+function buildSnBlockQueries(table, opts) {
+  opts = opts || {};
+  const blocks = SN_QUERIES[table];
+  if (!blocks || !blocks.length) throw new Error('No hay consulta definida para la tabla: ' + table);
+
+  const year = opts.year || new Date().getFullYear();
+  const vars = Object.assign({}, SN_CONFIG, {
+    DATE_FROM: opts.from || year + '-01-01',
+    DATE_TO: opts.to || (year + 1) + '-01-01',
+  });
+  ['DATE_FROM', 'DATE_TO'].forEach(function (k) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(vars[k])) throw new Error(k + ' debe ser yyyy-MM-dd: ' + vars[k]);
+  });
+
+  // La condición incremental se agrega a CADA bloque: si solo se pusiera al final,
+  // aplicaría únicamente al último bloque del ^NQ.
+  const extra = [];
+  if (opts.updatedSince) {
+    const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/.exec(opts.updatedSince);
+    if (!m) throw new Error('updatedSince debe ser yyyy-MM-dd HH:mm:ss: ' + opts.updatedSince);
+    extra.push("sys_updated_on>=javascript:gs.dateGenerate('" + m[1] + "','" + m[2] + "')");
+  }
+
+  return blocks.map(function (b) { return renderSnBlock_(b.concat(extra), vars); });
+}
+
+function renderSnBlock_(conds, vars) {
+  return conds.join('^').replace(/\$\{(\w+)\}/g, function (_, k) {
+    const v = vars[k];
+    if (v === undefined || v === null || v === '') throw new Error('Falta ' + k + ' en SN_CONFIG');
+    if (String(v).indexOf('CONFIRMAR') === 0) throw new Error('Valor pendiente de confirmar en SN_CONFIG: ' + k);
+    if (String(v).indexOf('^') !== -1) throw new Error('Valor inválido (contiene ^) en ' + k);
+    return String(v);
+  });
+}
+
+/** Prueba sin conexión: solo registra las consultas generadas. No llama a ServiceNow. */
+function testBuildSnQueries() {
+  ['incident', 'change_request', 'sc_task'].forEach(function (t) {
+    try {
+      Logger.log(t + ':\n' + buildSnQuery(t, { updatedSince: '2026-11-01 00:00:00' }));
+    } catch (e) {
+      Logger.log(t + ': ' + e.message);
+    }
+  });
+}
+
+
+// ==================== Fields ====================
+/**
+ * Campos que se traen de ServiceNow y su columna en la hoja.
+ * Es la única definición: de aquí salen sysparm_fields, las columnas y la conversión.
+ *
+ *   sn    nombre en ServiceNow (admite dot-walk, p. ej. 'assignment_group.u_team')
+ *   bq    nombre de la columna en la hoja
+ *   type  STRING | TIMESTAMP | INT64 | BOOL
+ *   value true => guarda el valor interno (sys_id / código) en vez del visible
+ *
+ * VERIFICAR = campo personalizado cuyo nombre técnico es una suposición.
+ * Ejecuta checkSnFields() para ver cuáles no existen.
+ */
+const SN_FIELDS = {
+  incident: [
+    { sn: 'sys_id', bq: 'sys_id', type: 'STRING', value: true },
+    { sn: 'number', bq: 'number', type: 'STRING' },
+    { sn: 'opened_at', bq: 'opened_at', type: 'TIMESTAMP' },
+    { sn: 'sys_created_on', bq: 'sys_created_on', type: 'TIMESTAMP' },
+    { sn: 'sys_updated_on', bq: 'sys_updated_on', type: 'TIMESTAMP' },
+    { sn: 'resolved_at', bq: 'resolved_at', type: 'TIMESTAMP' },
+    { sn: 'closed_at', bq: 'closed_at', type: 'TIMESTAMP' },
+    { sn: 'state', bq: 'state', type: 'STRING' },
+    { sn: 'state', bq: 'state_code', type: 'STRING', value: true },
+    { sn: 'priority', bq: 'priority', type: 'STRING' },
+    { sn: 'priority', bq: 'priority_code', type: 'STRING', value: true },
+    { sn: 'company', bq: 'company', type: 'STRING' },
+    { sn: 'location', bq: 'location', type: 'STRING' },
+    { sn: 'assignment_group', bq: 'assignment_group', type: 'STRING' },
+    { sn: 'assignment_group.u_team', bq: 'assignment_group_team', type: 'STRING' },
+    { sn: 'assigned_to', bq: 'assigned_to', type: 'STRING' },
+    { sn: 'caller_id', bq: 'caller', type: 'STRING' },
+    { sn: 'category', bq: 'category', type: 'STRING' },
+    { sn: 'business_service', bq: 'business_service', type: 'STRING' },     // VERIFICAR (¿o u_service?)
+    { sn: 'cmdb_ci', bq: 'cmdb_ci', type: 'STRING' },
+    { sn: 'contact_type', bq: 'contact_type', type: 'STRING' },
+    { sn: 'short_description', bq: 'short_description', type: 'STRING' },
+    { sn: 'close_code', bq: 'close_code', type: 'STRING' },
+    { sn: 'close_notes', bq: 'close_notes', type: 'STRING' },
+    { sn: 'u_resolution_category', bq: 'resolution_category', type: 'STRING' }, // VERIFICAR
+    { sn: 'made_sla', bq: 'made_sla', type: 'BOOL' },                       // Fuera de SLA = NOT made_sla. VERIFICAR
+    { sn: 'u_sla_breach_reason', bq: 'sla_breach_reason', type: 'STRING' }, // VERIFICAR
+    { sn: 'u_reassignment_reason', bq: 'reassignment_reason', type: 'STRING' }, // VERIFICAR
+    { sn: 'reassignment_count', bq: 'reassignment_count', type: 'INT64' },
+    { sn: 'reopen_count', bq: 'reopen_count', type: 'INT64' },
+    { sn: 'calendar_stc', bq: 'calendar_stc_seconds', type: 'INT64' },
+    { sn: 'business_stc', bq: 'business_stc_seconds', type: 'INT64' },
+  ],
+
+  sc_task: [
+    { sn: 'sys_id', bq: 'sys_id', type: 'STRING', value: true },
+    { sn: 'number', bq: 'number', type: 'STRING' },
+    { sn: 'opened_at', bq: 'opened_at', type: 'TIMESTAMP' },
+    { sn: 'sys_created_on', bq: 'sys_created_on', type: 'TIMESTAMP' },
+    { sn: 'sys_updated_on', bq: 'sys_updated_on', type: 'TIMESTAMP' },
+    { sn: 'closed_at', bq: 'closed_at', type: 'TIMESTAMP' },
+    { sn: 'due_date', bq: 'due_date', type: 'TIMESTAMP' },
+    { sn: 'state', bq: 'state', type: 'STRING' },
+    { sn: 'state', bq: 'state_code', type: 'STRING', value: true },
+    { sn: 'priority', bq: 'priority', type: 'STRING' },
+    { sn: 'priority', bq: 'priority_code', type: 'STRING', value: true },
+    { sn: 'assignment_group', bq: 'assignment_group', type: 'STRING' },
+    { sn: 'assignment_group.u_team', bq: 'assignment_group_team', type: 'STRING' },
+    { sn: 'assigned_to', bq: 'assigned_to', type: 'STRING' },
+    { sn: 'short_description', bq: 'short_description', type: 'STRING' },
+    { sn: 'request_item', bq: 'ritm_number', type: 'STRING' },
+    { sn: 'request_item.cat_item', bq: 'catalog_item', type: 'STRING' },
+    { sn: 'request_item.request.requested_for', bq: 'requested_for', type: 'STRING' },
+    { sn: 'request_item.request.requested_for.company', bq: 'requested_for_company', type: 'STRING' },
+    { sn: 'made_sla', bq: 'made_sla', type: 'BOOL' },
+    { sn: 'reassignment_count', bq: 'reassignment_count', type: 'INT64' },
+    { sn: 'calendar_stc', bq: 'calendar_stc_seconds', type: 'INT64' },
+  ],
+
+  change_request: [
+    { sn: 'sys_id', bq: 'sys_id', type: 'STRING', value: true },
+    { sn: 'number', bq: 'number', type: 'STRING' },
+    { sn: 'opened_at', bq: 'opened_at', type: 'TIMESTAMP' },
+    { sn: 'sys_created_on', bq: 'sys_created_on', type: 'TIMESTAMP' },
+    { sn: 'sys_updated_on', bq: 'sys_updated_on', type: 'TIMESTAMP' },
+    { sn: 'closed_at', bq: 'closed_at', type: 'TIMESTAMP' },
+    { sn: 'start_date', bq: 'planned_start', type: 'TIMESTAMP' },
+    { sn: 'end_date', bq: 'planned_end', type: 'TIMESTAMP' },
+    { sn: 'work_start', bq: 'work_start', type: 'TIMESTAMP' },
+    { sn: 'work_end', bq: 'work_end', type: 'TIMESTAMP' },
+    { sn: 'state', bq: 'state', type: 'STRING' },
+    { sn: 'state', bq: 'state_code', type: 'STRING', value: true },
+    { sn: 'type', bq: 'type', type: 'STRING' },
+    { sn: 'category', bq: 'category', type: 'STRING' },
+    { sn: 'priority', bq: 'priority', type: 'STRING' },
+    { sn: 'risk', bq: 'risk', type: 'STRING' },
+    { sn: 'impact', bq: 'impact', type: 'STRING' },
+    { sn: 'u_catalog', bq: 'catalog', type: 'STRING' },
+    { sn: 'u_assignment_group', bq: 'assignment_group', type: 'STRING' },
+    { sn: 'assigned_to', bq: 'assigned_to', type: 'STRING' },
+    { sn: 'requested_by', bq: 'requested_by', type: 'STRING' },
+    { sn: 'cmdb_ci', bq: 'cmdb_ci', type: 'STRING' },
+    { sn: 'business_service', bq: 'business_service', type: 'STRING' },
+    { sn: 'close_code', bq: 'close_code', type: 'STRING' },
+    { sn: 'short_description', bq: 'short_description', type: 'STRING' },
+  ],
+};
+
+/** Nombres únicos de campos de ServiceNow para sysparm_fields. */
+function snFieldNames_(table) {
+  const seen = {};
+  return SN_FIELDS[table].map(function (f) { return f.sn; })
+    .filter(function (n) { return seen[n] ? false : (seen[n] = true); });
+}
+
+/**
+ * Convierte un registro de la Table API (sysparm_display_value=all) en una fila.
+ * Cada campo llega como { value, display_value }.
+ */
+function snToBqRow_(rec, table) {
+  const row = {};
+  SN_FIELDS[table].forEach(function (f) {
+    const raw = rec[f.sn];
+    let v = raw;
+    if (raw !== null && typeof raw === 'object') {
+      v = (f.value || f.type !== 'STRING') ? raw.value : raw.display_value;
+    }
+    row[f.bq] = snConvert_(v, f.type);
+  });
+  return row;
+}
+
+function snConvert_(v, type) {
+  if (v === undefined || v === null || v === '') return null;
+  switch (type) {
+    case 'TIMESTAMP':
+      return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(v) ? v : null;
+    case 'INT64': {
+      const n = parseInt(v, 10);
+      return isNaN(n) ? null : n;
+    }
+    case 'BOOL':
+      return v === true || v === 'true' ? true : (v === false || v === 'false' ? false : null);
+    default:
+      return String(v);
+  }
+}
+
+
+// ==================== Secrets ====================
+/**
+ * Lee un valor de las propiedades del script (Configuración del proyecto > Propiedades del script).
+ * Cualquiera con permiso de edición del script puede verlas.
+ */
+function getSecret_(name) {
+  const v = PropertiesService.getScriptProperties().getProperty(name);
+  if (!v) throw new Error('Falta la propiedad del script ' + name);
+  return v;
+}
+
+
+// ==================== ServiceNow ====================
+/**
+ * Lectura de la Table API de ServiceNow con usuario y contraseña (Basic Auth).
+ *
+ * Propiedades del script:
+ *   SN_INSTANCE   p. ej. miempresa.service-now.com (con o sin https://)
+ *   SN_USER       usuario de integración (idealmente solo lectura)
+ *   SN_PASSWORD   contraseña
+ */
+const SN_URL_MAX = 2000; // límite de UrlFetchApp: 2 KB por URL
+
+function snCredentials_() {
+  const p = PropertiesService.getScriptProperties();
+  const host = (p.getProperty('SN_INSTANCE') || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  if (!/^[\w.-]+$/.test(host)) throw new Error('Falta o es inválida la propiedad SN_INSTANCE (p. ej. miempresa.service-now.com)');
+  return {
+    instance: 'https://' + host,
+    user: getSecret_('SN_USER'),
+    password: getSecret_('SN_PASSWORD'),
+  };
+}
+
+/** Prueba de conexión: pide 1 número de incidente. */
+function testSnConnection() {
+  const c = snCredentials_();
+  const res = UrlFetchApp.fetch(c.instance + '/api/now/table/incident?sysparm_limit=1&sysparm_fields=number', {
+    headers: {
+      Authorization: 'Basic ' + Utilities.base64Encode(c.user + ':' + c.password, Utilities.Charset.UTF_8),
+      Accept: 'application/json',
+    },
+    muteHttpExceptions: true,
+  });
+  console.log('ServiceNow respondió HTTP ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200));
+}
+
+/**
+ * Trae una página de registros.
+ * @return {Object[]} registros con cada campo como { value, display_value }
+ */
+function snFetchPage_(table, query, fields, offset, limit) {
+  const c = snCredentials_();
+  const params = {
+    sysparm_query: query + '^ORDERBYsys_id', // orden estable para paginar por offset
+    sysparm_fields: fields.join(','),
+    sysparm_display_value: 'all',
+    sysparm_exclude_reference_link: 'true',
+    sysparm_no_count: 'true',
+    sysparm_limit: limit,
+    sysparm_offset: offset,
+  };
+  const url = c.instance + '/api/now/table/' + encodeURIComponent(table) + '?' +
+    Object.keys(params).map(function (k) { return k + '=' + encodeURIComponent(params[k]); }).join('&');
+  if (url.length > SN_URL_MAX) {
+    throw new Error('URL de ' + table + ' demasiado larga (' + url.length + ' > ' + SN_URL_MAX + '). Reduce campos o divide el bloque.');
+  }
+
+  const options = {
+    method: 'get',
+    headers: {
+      Authorization: 'Basic ' + Utilities.base64Encode(c.user + ':' + c.password, Utilities.Charset.UTF_8),
+      Accept: 'application/json',
+    },
+    muteHttpExceptions: true,
+  };
+
+  for (let attempt = 1; ; attempt++) {
+    const res = UrlFetchApp.fetch(url, options);
+    const code = res.getResponseCode();
+    if (code === 200) return JSON.parse(res.getContentText()).result || [];
+
+    const retryable = code === 429 || code >= 500;
+    if (!retryable || attempt >= 4) {
+      // No se incluye la URL ni los headers en el error para no exponer datos.
+      throw new Error('ServiceNow ' + table + ' respondió HTTP ' + code + ': ' + res.getContentText().slice(0, 300));
+    }
+    Utilities.sleep(Math.pow(2, attempt) * 1000); // 2 s, 4 s, 8 s
+  }
+}
+
+
+// ==================== Hojas de cálculo ====================
+/**
+ * Destino de los datos: una hoja de Google Sheets (propiedad SHEET_ID).
+ * Pestañas: sn_incident, sn_sc_task, sn_change_request (una fila por sys_id),
+ *           sync_log (historial de ejecuciones) y SLA_Resumen (cálculo de SLA).
+ */
+function ssCfg_() {
+  const id = (PropertiesService.getScriptProperties().getProperty('SHEET_ID') || '').trim();
+  if (!/^[\w-]{20,}$/.test(id)) throw new Error('Falta o es inválida la propiedad SHEET_ID (el ID de la hoja de cálculo)');
+  return SpreadsheetApp.openById(id);
+}
+
+function ssSheet_(ss, name) {
+  return ss.getSheetByName(name) || ss.insertSheet(name);
+}
+
+function snCellValue_(v, type) {
+  if (v === null || v === undefined) return '';
+  if (type === 'TIMESTAMP') return new Date(v.replace(' ', 'T') + 'Z');
+  return v;
+}
+
+/**
+ * Inserta o actualiza filas en la pestaña sn_<tabla>, identificadas por sys_id.
+ * Solo reemplaza una fila existente si el registro que llega tiene sys_updated_on igual o más reciente.
+ * Agrega al final las columnas nuevas de SN_FIELDS sin borrar las existentes.
+ */
+function snUpsert_(table, rows) {
+  const ss = ssCfg_();
+  const sh = ssSheet_(ss, 'sn_' + table);
+  const want = SN_FIELDS[table].map(function (f) { return f.bq; });
+  const types = {};
+  SN_FIELDS[table].forEach(function (f) { types[f.bq] = f.type; });
+
+  let headers = sh.getLastColumn() > 0 ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0] : [];
+  want.forEach(function (h) { if (headers.indexOf(h) === -1) headers.push(h); });
+  if (sh.getMaxColumns() < headers.length) sh.insertColumnsAfter(sh.getMaxColumns(), headers.length - sh.getMaxColumns());
+  sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+  if (!rows.length) return;
+
+  const lastRow = sh.getLastRow();
+  const body = lastRow > 1 ? sh.getRange(2, 1, lastRow - 1, headers.length).getValues() : [];
+  const idCol = headers.indexOf('sys_id');
+  const updCol = headers.indexOf('sys_updated_on');
+  const byId = {};
+  body.forEach(function (r, i) { if (r[idCol]) byId[r[idCol]] = i; });
+
+  rows.forEach(function (row) {
+    const line = headers.map(function (h) { return snCellValue_(row[h], types[h]); });
+    const at = byId[row[headers[idCol]]];
+    if (at === undefined) {
+      body.push(line);
+      byId[row[headers[idCol]]] = body.length - 1;
       return;
     }
-    salida[nombre] = contar_(modulo.tabla, query);
+    const old = body[at][updCol];
+    const nu = line[updCol];
+    const keep = old instanceof Date && (!(nu instanceof Date) || nu < old);
+    if (!keep) body[at] = line;
   });
-  return salida;
+
+  if (sh.getMaxRows() < body.length + 1) sh.insertRowsAfter(sh.getMaxRows(), body.length + 1 - sh.getMaxRows());
+  sh.getRange(2, 1, body.length, headers.length).setValues(body);
+}
+
+/** Crea las pestañas y encabezados si no existen. Se puede ejecutar las veces que quieras. */
+function setupSheets() {
+  const ss = ssCfg_();
+  SYNC_SETTINGS.TABLES.forEach(function (t) { snUpsert_(t, []); });
+  const log = ssSheet_(ss, 'sync_log');
+  if (log.getLastRow() === 0) {
+    log.appendRow(['run_id', 'table_name', 'started_at', 'finished_at', 'updated_since', 'rows_received', 'status', 'message']);
+  }
+  console.log('Hojas listas en: ' + ss.getName());
+}
+
+
+// ==================== SLA ====================
+/**
+ * Cuenta cerrados e incumplimientos de SLA por mes de creación (opened_at, hora de Bogotá)
+ * y escribe el resultado en la pestaña SLA_Resumen.
+ * Cerrado = closed_at con valor. Incumplido = cerrado con made_sla = FALSE.
+ */
+function slaResumen() {
+  const ss = ssCfg_();
+  const src = ss.getSheetByName('sn_incident');
+  if (!src || src.getLastRow() < 2) throw new Error('No hay datos en sn_incident. Ejecuta syncAll() primero.');
+
+  const values = src.getDataRange().getValues();
+  const h = values[0];
+  const iOpen = h.indexOf('opened_at');
+  const iClosed = h.indexOf('closed_at');
+  const iMade = h.indexOf('made_sla');
+
+  const byMes = {};
+  values.slice(1).forEach(function (r) {
+    if (r[iClosed] === '' || r[iClosed] === null) return;
+    const mes = r[iOpen] instanceof Date ? Utilities.formatDate(r[iOpen], 'America/Bogota', 'yyyy-MM') : 'SIN FECHA';
+    const m = byMes[mes] || (byMes[mes] = { cerrados: 0, no_cumplidos: 0 });
+    m.cerrados++;
+    if (r[iMade] === false) m.no_cumplidos++;
+  });
+
+  const out = [['mes', 'cerrados', 'no_cumplidos', 'cumplimiento']];
+  let tc = 0;
+  let tn = 0;
+  Object.keys(byMes).sort().forEach(function (k) {
+    const m = byMes[k];
+    tc += m.cerrados;
+    tn += m.no_cumplidos;
+    out.push([k, m.cerrados, m.no_cumplidos, m.cerrados ? 1 - m.no_cumplidos / m.cerrados : '']);
+  });
+  out.push(['TOTAL', tc, tn, tc ? 1 - tn / tc : '']);
+
+  const sh = ssSheet_(ss, 'SLA_Resumen');
+  sh.clearContents();
+  if (sh.getMaxRows() < out.length) sh.insertRowsAfter(sh.getMaxRows(), out.length - sh.getMaxRows());
+  sh.getRange(1, 1, out.length, 4).setValues(out);
+  sh.getRange(2, 4, out.length - 1, 1).setNumberFormat('0.0%');
+  console.log('SLA_Resumen actualizado: ' + tc + ' cerrados, ' + tn + ' no cumplidos.');
+}
+
+
+// ==================== Sync ====================
+/**
+ * Sincronización ServiceNow -> Google Sheets.
+ *
+ * Funciones para ejecutar a mano desde el editor:
+ *   setupSheets()          crea pestañas y encabezados (una vez, y cada vez que agregues campos)
+ *   checkSnFields()        verifica que los campos de SN_FIELDS existan en ServiceNow
+ *   syncAll()              ejecuta una sincronización
+ *   slaResumen()           calcula cerrados e incumplidos de SLA por mes
+ *   installSyncTrigger()   programa syncAll cada SYNC_SETTINGS.EVERY_HOURS horas
+ *   resetSync()            borra marcas de agua y cursor: la próxima ejecución recarga todo
+ *
+ * Funcionamiento:
+ *   - Primera vez (sin marca de agua): trae todo el rango de fechas.
+ *   - Después: solo registros con sys_updated_on >= última marca de agua - OVERLAP_HOURS.
+ *     El solapamiento cubre la diferencia de zona horaria. Los repetidos se resuelven al guardar.
+ *   - Consulta bloque por bloque (^NQ) y página por página. Si se acerca al límite de 6 min,
+ *     guarda un cursor y programa una continuación en 1 minuto.
+ */
+const SYNC_SETTINGS = {
+  TABLES: ['incident', 'sc_task', 'change_request'],
+  PAGE_SIZE: 1000,
+  TIME_BUDGET_MS: 4.5 * 60 * 1000,
+  OVERLAP_HOURS: 24,
+  // 0 = solo el año en curso (created this year).
+  YEARS_BACK: 0,
+  EVERY_HOURS: 2,
+};
+
+function syncAll() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) {
+    console.log('Ya hay una sincronización en curso; se omite esta ejecución.');
+    return;
+  }
+  try {
+    runSync_();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Disparador de continuación: se borra a sí mismo y sigue donde quedó. */
+function syncContinue() {
+  deleteTriggers_('syncContinue');
+  syncAll();
+}
+
+function runSync_() {
+  const t0 = Date.now();
+  const props = PropertiesService.getScriptProperties();
+  let cur = JSON.parse(props.getProperty('SYNC_CURSOR') || 'null');
+  if (!cur) {
+    cur = { runId: Utilities.getUuid(), startedAt: nowUtc_(), tableIdx: 0, blockIdx: 0, offset: 0, opts: null, maxUpdated: null, rows: 0 };
+  }
+  const saveCursor = function () { props.setProperty('SYNC_CURSOR', JSON.stringify(cur)); };
+  let pagesThisRun = 0;
+
+  while (cur.tableIdx < SYNC_SETTINGS.TABLES.length) {
+    const table = SYNC_SETTINGS.TABLES[cur.tableIdx];
+
+    if (!cur.opts) { // inicio de tabla: fija rango y marca de agua para toda la tabla
+      const year = new Date().getFullYear();
+      const wm = props.getProperty('WM_' + table);
+      cur.opts = {
+        from: (year - SYNC_SETTINGS.YEARS_BACK) + '-01-01',
+        to: (year + 1) + '-01-01',
+        updatedSince: wm ? minusHours_(wm, SYNC_SETTINGS.OVERLAP_HOURS) : null,
+      };
+      cur.maxUpdated = wm;
+      cur.rows = 0;
+      cur.tableStartedAt = nowUtc_();
+      saveCursor();
+    }
+
+    try {
+      const blocks = buildSnBlockQueries(table, cur.opts);
+      const fields = snFieldNames_(table);
+
+      while (cur.blockIdx < blocks.length) {
+        // Siempre procesa al menos una página por ejecución, para avanzar.
+        if (pagesThisRun > 0 && Date.now() - t0 > SYNC_SETTINGS.TIME_BUDGET_MS) {
+          saveCursor();
+          ScriptApp.newTrigger('syncContinue').timeBased().after(60 * 1000).create();
+          console.log('Tiempo agotado; continúa en 1 min (' + table + ', bloque ' + (cur.blockIdx + 1) + ', offset ' + cur.offset + ').');
+          return;
+        }
+
+        const recs = snFetchPage_(table, blocks[cur.blockIdx], fields, cur.offset, SYNC_SETTINGS.PAGE_SIZE);
+        pagesThisRun++;
+        if (recs.length) {
+          const rows = recs.map(function (r) { return snToBqRow_(r, table); });
+          snUpsert_(table, rows);
+          rows.forEach(function (r) {
+            if (r.sys_updated_on && (!cur.maxUpdated || r.sys_updated_on > cur.maxUpdated)) cur.maxUpdated = r.sys_updated_on;
+          });
+          cur.rows += rows.length;
+        }
+        if (recs.length < SYNC_SETTINGS.PAGE_SIZE) {
+          cur.blockIdx++;
+          cur.offset = 0;
+        } else {
+          cur.offset += SYNC_SETTINGS.PAGE_SIZE;
+        }
+        saveCursor();
+      }
+    } catch (e) {
+      // El cursor queda guardado: la próxima ejecución reintenta desde la misma página.
+      safeLog_({ runId: cur.runId, table: table, startedAt: cur.tableStartedAt, updatedSince: cur.opts.updatedSince, rows: cur.rows, status: 'ERROR', message: e.message });
+      throw e;
+    }
+
+    // Tabla terminada: la marca de agua solo avanza cuando la tabla se completó entera.
+    if (cur.maxUpdated) props.setProperty('WM_' + table, cur.maxUpdated);
+    safeLog_({ runId: cur.runId, table: table, startedAt: cur.tableStartedAt, updatedSince: cur.opts.updatedSince, rows: cur.rows, status: 'OK', message: null });
+    console.log(table + ': ' + cur.rows + ' registros' + (cur.opts.updatedSince ? ' modificados desde ' + cur.opts.updatedSince : ' (carga completa)'));
+
+    cur.tableIdx++;
+    cur.blockIdx = 0;
+    cur.offset = 0;
+    cur.opts = null;
+    saveCursor();
+  }
+  props.deleteProperty('SYNC_CURSOR');
+  slaResumen();
+}
+
+/** Registra una ejecución en la pestaña sync_log. */
+function safeLog_(e) {
+  try {
+    const sh = ssSheet_(ssCfg_(), 'sync_log');
+    if (sh.getLastRow() === 0) {
+      sh.appendRow(['run_id', 'table_name', 'started_at', 'finished_at', 'updated_since', 'rows_received', 'status', 'message']);
+    }
+    sh.appendRow([e.runId, e.table, e.startedAt, nowUtc_(), e.updatedSince || '', e.rows, e.status, e.message ? String(e.message).slice(0, 2000) : '']);
+  } catch (err) {
+    console.error('No se pudo escribir sync_log: ' + err.message);
+  }
+}
+
+/** Programa syncAll cada EVERY_HOURS horas (reemplaza el disparador anterior). */
+function installSyncTrigger() {
+  deleteTriggers_('syncAll');
+  ScriptApp.newTrigger('syncAll').timeBased().everyHours(SYNC_SETTINGS.EVERY_HOURS).create();
+  console.log('syncAll programado cada ' + SYNC_SETTINGS.EVERY_HOURS + ' h.');
+}
+
+/** Fuerza recarga completa en la próxima ejecución. No borra datos de la hoja. */
+function resetSync() {
+  const props = PropertiesService.getScriptProperties();
+  props.deleteProperty('SYNC_CURSOR');
+  SYNC_SETTINGS.TABLES.forEach(function (t) { props.deleteProperty('WM_' + t); });
+  deleteTriggers_('syncContinue');
+  console.log('Sincronización reiniciada.');
 }
 
 /**
- * Prueba 1: confirma instancia, usuario y clave. Pide un solo incidente.
- * Ejecutar desde el editor. Esperado en el registro: "ServiceNow respondió 200".
+ * Pide 1 registro por tabla y lista los campos de SN_FIELDS que ServiceNow no devolvió
+ * (nombre incorrecto o sin permiso de lectura). Solo lectura.
  */
-function probarConexion() {
-  var respuesta = pedir_("/api/now/table/incident?sysparm_limit=1&sysparm_fields=number");
-  Logger.log("ServiceNow respondió " + respuesta.getResponseCode());
-  Logger.log(respuesta.getContentText().slice(0, 300));
-}
-
-/**
- * Prueba 2: cuenta los registros de cada módulo que ya tiene query guardado.
- * Esperado: ok true y un count por módulo.
- */
-function probarQueries() {
-  Logger.log(JSON.stringify(getReport(), null, 2));
-}
-
-function contar_(tabla, query) {
-  var ruta = "/api/now/stats/" + tabla +
-    "?sysparm_count=true&sysparm_query=" + encodeURIComponent(query);
-  var respuesta = pedir_(ruta);
-  var codigo = respuesta.getResponseCode();
-  if (codigo !== 200) {
-    return { ok: false, codigo: codigo, detalle: respuesta.getContentText().slice(0, 300) };
-  }
-  var cuerpo = JSON.parse(respuesta.getContentText());
-  return { ok: true, count: Number(cuerpo.result.stats.count) };
-}
-
-function pedir_(ruta) {
-  var instancia = leerPropiedad_("SN_INSTANCE", true);
-  var usuario = leerPropiedad_("SN_USER", true);
-  var clave = leerPropiedad_("SN_PASSWORD", true);
-  var auth = Utilities.base64Encode(usuario + ":" + clave);
-  return UrlFetchApp.fetch("https://" + instancia + ruta, {
-    headers: { Authorization: "Basic " + auth, Accept: "application/json" },
-    muteHttpExceptions: true
+function checkSnFields() {
+  SYNC_SETTINGS.TABLES.forEach(function (table) {
+    const fields = snFieldNames_(table);
+    const blocks = buildSnBlockQueries(table, {});
+    let rec = null;
+    for (let i = 0; i < blocks.length && !rec; i++) rec = snFetchPage_(table, blocks[i], fields, 0, 1)[0] || null;
+    if (!rec) { console.log(table + ': la consulta no devolvió registros; no se pudo verificar.'); return; }
+    const missing = fields.filter(function (f) { return !(f in rec); });
+    console.log(table + ': ' + (missing.length ? 'NO EXISTEN o sin permiso -> ' + missing.join(', ') : 'todos los campos OK'));
   });
 }
 
-function leerPropiedad_(nombre, obligatoria) {
-  var valor = PropertiesService.getScriptProperties().getProperty(nombre);
-  if (!valor && obligatoria) {
-    throw new Error("Falta la propiedad de script " + nombre + ".");
-  }
-  return valor;
+function deleteTriggers_(handler) {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === handler) ScriptApp.deleteTrigger(t);
+  });
+}
+
+/** 'yyyy-MM-dd HH:mm:ss' (UTC) menos N horas, mismo formato. */
+function minusHours_(s, hours) {
+  const d = new Date(s.replace(' ', 'T') + 'Z');
+  return new Date(d.getTime() - hours * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
+}
+
+function nowUtc_() {
+  return new Date().toISOString().slice(0, 19).replace('T', ' ') + '+00:00';
 }

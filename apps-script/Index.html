@@ -1,63 +1,367 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-  <base target="_top">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LA - Monthly Operations Report</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    body { margin: 0; font: 14px/1.45 Montserrat, "Segoe UI", sans-serif; background: #f3f5f7; color: #17262f; }
-    header { background: #041739; color: #fff; padding: 18px 24px; }
-    header small { color: #94c12e; font-weight: 700; letter-spacing: .14em; }
-    h1 { margin: 2px 0 0; font-size: 22px; }
-    main { max-width: 900px; margin: 0 auto; padding: 20px 24px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-    .card { background: #fff; border: 1px solid #dde3ea; border-top: 4px solid #1d4370; border-radius: 10px; padding: 14px; }
-    .card b { display: block; font-size: 28px; }
-    .card span { color: #5c7080; font-size: 12px; font-weight: 600; }
-    .card.off { border-top-color: #dde3ea; }
-    .err { color: #d8452b; }
-    .nota { color: #5c7080; margin-top: 16px; }
+    :root {
+      --premium: #041739;
+      --medium: #1d4370;
+      --bright: #04bbf1;
+      --green: #4bb05b;
+      --lime: #94c12e;
+      --fuchsia: #e6007e;
+      --amber: #f39200;
+      --bg: #e8eef5;
+      --card: #ffffff;
+      --tx: #1a2332;
+      --muted: #5a6a7a;
+      --line: #d5dee8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Montserrat, system-ui, sans-serif;
+      color: var(--tx);
+      background: linear-gradient(180deg, #dfe8f2 0%, var(--bg) 40%, #f3f6fa 100%);
+      min-height: 100vh;
+    }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(105deg, var(--premium) 0%, var(--medium) 55%, #0a5f8a 100%);
+      color: #fff;
+      padding: 28px 32px 36px;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -80px;
+      top: -60px;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(4,187,241,.45) 0%, rgba(4,187,241,.08) 55%, transparent 70%);
+      pointer-events: none;
+    }
+    .hero-inner {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: flex-end;
+      flex-wrap: wrap;
+    }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      opacity: .8;
+      margin: 0 0 8px;
+      font-weight: 600;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 34px);
+      font-weight: 700;
+      letter-spacing: .02em;
+      line-height: 1.15;
+    }
+    .sub {
+      margin: 10px 0 0;
+      font-size: 13px;
+      opacity: .85;
+      font-weight: 500;
+    }
+    .brand {
+      text-align: right;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      opacity: .9;
+    }
+    .brand span { display: block; font-size: 11px; font-weight: 500; opacity: .75; margin-top: 4px; letter-spacing: .04em; }
+
+    .wrap { padding: 22px 20px 40px; max-width: 1280px; margin: 0 auto; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 980px) { .grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .hero { padding: 22px 18px 28px; } }
+
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(4, 23, 57, .08);
+      border: 1px solid rgba(29, 67, 112, .06);
+      padding: 18px 18px 14px;
+      display: flex;
+      flex-direction: column;
+      min-height: 280px;
+      animation: rise .5s ease both;
+    }
+    .card:nth-child(2) { animation-delay: .05s; }
+    .card:nth-child(3) { animation-delay: .1s; }
+    .card:nth-child(4) { animation-delay: .15s; }
+    .card:nth-child(5) { animation-delay: .2s; }
+    .card:nth-child(6) { animation-delay: .25s; }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: none; }
+    }
+    .card h2 {
+      margin: 0 0 4px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--premium);
+    }
+    .card .hint {
+      margin: 0 0 14px;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 500;
+      min-height: 28px;
+    }
+    .body { flex: 1; display: flex; flex-direction: column; gap: 12px; }
+    .placeholder {
+      flex: 1;
+      border: 1.5px dashed var(--line);
+      border-radius: 10px;
+      background: linear-gradient(135deg, #f7fafc, #eef3f8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      padding: 16px;
+    }
+    .foot {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .foot b { color: var(--medium); font-weight: 600; }
+    .loading, .error {
+      grid-column: 1 / -1;
+      background: var(--card);
+      border-radius: 12px;
+      padding: 28px;
+      text-align: center;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .error { color: #a12828; border: 1px solid #f0c2c2; }
+
+    /* Incidents gauge */
+    .gauge-wrap { display: flex; align-items: center; gap: 16px; }
+    .gauge {
+      --p: 0;
+      width: 118px;
+      height: 70px;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .gauge svg { width: 118px; height: 70px; overflow: visible; }
+    .gauge .val {
+      position: absolute;
+      left: 0; right: 0; bottom: 2px;
+      text-align: center;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--premium);
+    }
+    .gauge .lbl {
+      position: absolute;
+      left: 0; right: 0; bottom: -14px;
+      text-align: center;
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .inc-stats { display: grid; gap: 8px; flex: 1; }
+    .stat {
+      background: #f4f8fb;
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .stat span { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .stat b { font-size: 16px; color: var(--premium); }
+    .stat.bad b { color: var(--fuchsia); }
+
+    /* Changes / Requests icons */
+    .metric-rows { display: grid; gap: 10px; }
+    .metric {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 4px;
+      border-bottom: 1px solid var(--line);
+    }
+    .metric:last-child { border-bottom: 0; }
+    .ico {
+      width: 36px; height: 36px; border-radius: 10px;
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .ico svg { width: 20px; height: 20px; }
+    .ico.blue { background: #e6f7fd; color: var(--bright); }
+    .ico.green { background: #eaf6ec; color: var(--green); }
+    .ico.amber { background: #fff3e3; color: var(--amber); }
+    .metric .txt { flex: 1; font-size: 13px; font-weight: 600; color: var(--medium); }
+    .metric .num { font-size: 20px; font-weight: 700; color: var(--premium); }
   </style>
 </head>
 <body>
-  <header>
-    <small>HOLCIM</small>
-    <h1>LA - Monthly Operations Report</h1>
-  </header>
-  <main>
-    <div class="grid" id="modulos">
-      <div class="card off"><span>Consultando ServiceNow…</span></div>
+  <header class="hero">
+    <div class="hero-inner">
+      <div>
+        <p class="eyebrow">Holcim · Americas Digital Center</p>
+        <h1>LATAM IT PERFORMANCE<br>Executive Summary</h1>
+        <p class="sub" id="heroSub">Cargando datos…</p>
+      </div>
+      <div class="brand">
+        Holcim
+        <span>Americas Digital Center</span>
+      </div>
     </div>
-    <p class="nota">Esta página solo confirma que Apps Script lee ServiceNow. La vista completa del reporte está en <code>index.html</code> en la raíz del repositorio.</p>
-  </main>
-  <script>
-    var NOMBRES = { incidents: "Incidents", request: "Request", changes: "Changes" };
+  </header>
 
-    function esc(texto) {
-      return String(texto).replace(/[&<>"']/g, function (c) {
-        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  <main class="wrap">
+    <div class="grid" id="grid">
+      <div class="loading">Cargando Summary…</div>
+    </div>
+  </main>
+
+  <script>
+    function fmt(n) {
+      if (n == null || isNaN(n)) return '–';
+      return Number(n).toLocaleString('es-CO');
+    }
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
       });
     }
-
-    function pintar(datos) {
-      var html = Object.keys(NOMBRES).map(function (clave) {
-        var modulo = datos[clave];
-        if (modulo && modulo.ok) {
-          return '<div class="card"><b>' + modulo.count.toLocaleString("es-CO") + "</b><span>" + NOMBRES[clave] + "</span></div>";
-        }
-        var motivo = modulo ? (modulo.motivo || ("Error " + modulo.codigo)) : "Sin respuesta";
-        return '<div class="card off"><b class="err">—</b><span>' + NOMBRES[clave] + " · " + esc(motivo) + "</span></div>";
-      }).join("");
-      document.getElementById("modulos").innerHTML = html;
+    function slaColor(p) {
+      if (p == null) return '#7d97b8';
+      if (p < 80) return '#d8452b';
+      if (p < 95) return '#d99a00';
+      return '#04bbf1';
+    }
+    function gaugeSvg(pct) {
+      var p = pct == null ? 0 : Math.max(0, Math.min(100, pct));
+      var color = slaColor(pct);
+      // semicircle path length ≈ π * r with r=50 → ~157
+      var len = 157;
+      var dash = (p / 100) * len;
+      return '' +
+        '<div class="gauge" style="--p:' + p + '">' +
+        '<svg viewBox="0 0 120 70" aria-hidden="true">' +
+        '<path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#e3ebf3" stroke-width="12" stroke-linecap="round"/>' +
+        '<path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="' + color + '" stroke-width="12" stroke-linecap="round" ' +
+        'stroke-dasharray="' + dash.toFixed(1) + ' ' + len + '" />' +
+        '</svg>' +
+        '<div class="val">' + (pct == null ? '–' : pct.toFixed(2) + '%') + '</div>' +
+        '<div class="lbl">SLA</div>' +
+        '</div>';
+    }
+    function iconDoc() {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+    }
+    function iconCheck() {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
+    }
+    function iconClock() {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+    }
+    function metricRow(icoClass, ico, label, value) {
+      return '<div class="metric"><div class="ico ' + icoClass + '">' + ico + '</div>' +
+        '<div class="txt">' + esc(label) + '</div><div class="num">' + esc(fmt(value)) + '</div></div>';
+    }
+    function card(title, hint, body, foot) {
+      return '<article class="card"><h2>' + esc(title) + '</h2>' +
+        (hint ? '<p class="hint">' + esc(hint) + '</p>' : '') +
+        '<div class="body">' + body + '</div>' +
+        (foot ? '<div class="foot">' + foot + '</div>' : '') +
+        '</article>';
+    }
+    function placeholderBody(msg) {
+      return '<div class="placeholder">' + esc(msg || 'Datos aún no conectados') + '</div>';
     }
 
-    function fallo(error) {
-      document.getElementById("modulos").innerHTML =
-        '<div class="card off"><span class="err">' + esc(error.message) + "</span></div>";
+    function render(d) {
+      document.getElementById('heroSub').textContent =
+        'All numbers are expressed in YTD ' + d.year + '. Data updated: ' + (d.updated || '—');
+
+      var inc = d.incidents || {};
+      var ch = d.changes || {};
+      var rq = d.requests || {};
+      var month = d.asOfMonth || '';
+
+      var incBody =
+        '<div class="gauge-wrap">' + gaugeSvg(inc.slaPct) +
+        '<div class="inc-stats">' +
+        '<div class="stat bad"><span>Out of the SLA</span><b>' + esc(fmt(inc.outOfSla)) + '</b></div>' +
+        '<div class="stat"><span>Total Incidents</span><b>' + esc(fmt(inc.total)) + '</b></div>' +
+        '</div></div>';
+
+      var chBody = '<div class="metric-rows">' +
+        metricRow('blue', iconDoc(), 'Created', ch.created) +
+        metricRow('green', iconCheck(), 'Closed', ch.closed) +
+        metricRow('amber', iconClock(), 'Active', ch.active) +
+        '</div>';
+
+      var rqBody = '<div class="metric-rows">' +
+        metricRow('blue', iconDoc(), 'Created', rq.created) +
+        metricRow('green', iconCheck(), 'Closed', rq.closed) +
+        metricRow('amber', iconClock(), 'Active', rq.active) +
+        '</div>';
+
+      document.getElementById('grid').innerHTML = [
+        card('Projects as of ' + month + ' ' + d.year, '', placeholderBody('Cajita en construcción'), '<b>Highlights</b> — pendiente'),
+        card('Incidents ' + d.year, 'Any type of resolved error or failure', incBody, '<b>Highlights</b> — ver pestaña Incidents (próximamente)'),
+        card('Changes ' + d.year, 'Improvements or fixes to an existing solution', chBody, '<b>Highlights</b> — ver pestaña Changes (próximamente)'),
+        card('Requests ' + d.year, 'Standard everyday tasks', rqBody, '<b>Highlights</b> — ver pestaña Request (próximamente)'),
+        card('Cybersecurity highlights ' + month + ' ' + d.year, '', placeholderBody('Cajita en construcción'), '<b>Highlights</b> — pendiente'),
+        card('Core Systems & network availability – ' + month + ' ' + d.year, '', placeholderBody('Cajita en construcción'), '<b>Highlights</b> — pendiente'),
+      ].join('');
     }
 
-    google.script.run.withSuccessHandler(pintar).withFailureHandler(fallo).getReport();
+    function fail(err) {
+      document.getElementById('heroSub').textContent = 'No se pudieron cargar los datos.';
+      document.getElementById('grid').innerHTML =
+        '<div class="error">Error: ' + esc((err && err.message) || err || 'desconocido') +
+        '. Verifica SHEET_ID y que existan las pestañas sn_incident, sn_sc_task y sn_change_request.</div>';
+    }
+
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run.withSuccessHandler(render).withFailureHandler(fail).getSummaryData();
+    } else {
+      // Vista local de maqueta (sin Apps Script)
+      render({
+        year: new Date().getFullYear(),
+        asOfMonth: 'November',
+        updated: '—',
+        incidents: { total: 0, closed: 0, outOfSla: 0, slaPct: null },
+        changes: { created: 0, closed: 0, active: 0 },
+        requests: { created: 0, closed: 0, active: 0 },
+      });
+    }
   </script>
 </body>
 </html>
