@@ -16,7 +16,9 @@ Memorias: [docs/APPS-SCRIPT.md](../docs/APPS-SCRIPT.md) · [docs/ARQUITECTURA.md
 - Sync ServiceNow → hojas `sn_incident`, `sn_sc_task`, `sn_change_request`, `sync_log`, `SLA_Resumen`
 - Web app unificada (`doGet`): nav **Summary | Incidents | Request | Changes**
 - Summary UI: cards Incidents / Changes / Requests + Projects placeholder + Cybersecurity editable
-- Pestañas Incidents / Request / Changes: filtros País/Equipo/Área, subtabs General/Data/país/team/Tendencias (`getIncidentsTabData`, `getOpsTabData`)
+- Pestañas **Incidents / Request / Changes** a nivel de la versión pasada:
+  - Incidents: filtros multi (Empresa / País / Prioridad + SOLO), General Data, Data por país, Data por team, Performance YTD, Tendencias, gráficas Chart.js, PDF/PPT
+  - Request / Changes: filtros multi (Equipo / País / Status / Área), mismas subtabs, KPIs Created/Closed/Active, gráficas, PDF/PPT
 - Equipo = `assignment_group`; Área = team; sin filas Sin dato / total 0
 - Idioma ES/EN, tema light/dark (tokens Holcim), Tours, Guardar PDF, Exportar PowerPoint (Summary)
 
