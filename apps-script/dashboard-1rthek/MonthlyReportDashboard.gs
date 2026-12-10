@@ -35,10 +35,9 @@ function teamDim(values) {
 }
 
 /**
- * Ajuste manual de SLA (opcional). Por defecto vacío para alinear Out of SLA al Excel oficial
- * Jan–Nov 2026 = 85 (Breached Yes). Los INC08425712 / INC08455108 / INC08555663 ya salen Breached No
- * en ese Excel; no se restan. Se puede forzar una lista con SLA_EXCLUDE (Vercel) o
- * DASHBOARD_SLA_EXCLUDE (Apps Script): números separados por coma.
+ * Lista vacía por defecto: el Excel Jan–Nov 2026 tiene 85 Breached Yes; INC08425712 / INC08455108 /
+ * INC08555663 ya no se restan (en el Excel oficial son Breached No). Se puede sobrescribir con
+ * SLA_EXCLUDE (Vercel) o DASHBOARD_SLA_EXCLUDE (Apps Script): números separados por coma.
  */
 const DEFAULT_SLA_EXCLUDE = [];
 const parseList = s => String(s || '').split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
@@ -163,7 +162,7 @@ function buildIncidentPayload(rows, { year, today, prevYear = [], slaRule = 'out
       area: areaOf(r.assignment_group, team),
       loc: locationOf(r.assignment_group),
       pr: 'P' + (r.priority_code || '?'),
-      // Un cancelado nunca cuenta como fuera de SLA; tampoco los del ajuste manual (DEFAULT_SLA_EXCLUDE).
+      // Un cancelado nunca cuenta como fuera de SLA; tampoco los de slaExclude (vacío por defecto).
       out: outOfSla(r, slaRule) && !isCancelledState(r.state) && !excluded.has(r.number),
       co: companyLabel(r.company),
     };
@@ -570,7 +569,7 @@ function cfg_() {
     // Zona horaria del MES DE CIERRE. Decisión de la dueña (17-nov-2026): la misma del Excel oficial
     // (Pacific/Auckland), con la que los cerrados por mes coinciden. Se puede cambiar con DASHBOARD_CLOSED_TZ.
     ctz: p.getProperty('DASHBOARD_CLOSED_TZ') || 'Pacific/Auckland',
-    // Ajuste manual de SLA. Sin propiedad → DEFAULT_SLA_EXCLUDE ([]). Propiedad vacía = sin exclusiones.
+    // Ajuste manual de SLA (ver DEFAULT_SLA_EXCLUDE). Propiedad vacía = sin ajustes.
     slaExclude: p.getProperty('DASHBOARD_SLA_EXCLUDE') !== null ? T.parseList(p.getProperty('DASHBOARD_SLA_EXCLUDE')) : T.DEFAULT_SLA_EXCLUDE,
     firstYear: Number(p.getProperty('DASHBOARD_FIRST_YEAR')) || 2025,
     slaRule: ['out_of_sla', 'made_sla', 'breach_reason', 'either'].indexOf(rule) >= 0 ? rule : 'out_of_sla',
