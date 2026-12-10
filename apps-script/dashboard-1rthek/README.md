@@ -1,0 +1,15 @@
+# Paste para Apps Script `1Rthek…` (BigQuery dashboard)
+
+El repo `cindydiasorg/monthly-report` es **privado**: los Raw de GitHub dan *Not Found* sin login.
+Estos archivos son una copia pública del commit unificado (`a9fa80d`) para pegar en el editor.
+
+## Incidents (Excel cruzado)
+- **Equipo** = `assignment_group`
+- **Área** = `team` (`assignment_group_team`; vacío → Sin team)
+
+## Cómo pegar
+1. Abre el archivo **`MonthlyReportDashboard`** (o créalo) → borra todo → pega el contenido de `MonthlyReportDashboard.gs`.
+2. Si el proyecto es dedicado al dashboard: **`doGet`** → pega `doGet.gs` (si ya tienes otro `doGet`, no lo reemplaces; llama a `monthlyReportPage(e)` desde el tuyo).
+3. Guarda → **Deploy → Manage deployments → New version**.
+
+No pegues estos `.gs` dentro de un HTML ni pegues `Index.html` de Operational-Report en este proyecto.
