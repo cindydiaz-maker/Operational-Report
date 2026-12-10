@@ -43,6 +43,12 @@ Proyecto en Google: [LA Monthly Operations Report](https://script.google.com/hom
 
 Zona horaria de fechas: `America/Bogota`.
 
+## Summary — chrome
+
+- **Guardar PDF** / **Exportar a PowerPoint** bajo el hero.
+- Arriba a la derecha: **idioma** (ES/EN, todo el Summary), **tema** light/dark con tokens de marca (`#041739`, green `#4ade80`/`#22c55e`, lime `#94c12e`/`#aad14a`, cyan `#04bbf1`, blue `#1d4370`), **Tours** (explica cada control).
+- Preferencias de idioma/tema en `localStorage` (`la_report_lang`, `la_report_theme`).
+
 ## Sync (sin cambios de lógica)
 
 - `setupSheets()`, `syncAll()`, `slaResumen()`, `installSyncTrigger()`, `checkSnFields()`, `resetSync()` siguen igual en `Code.gs`.

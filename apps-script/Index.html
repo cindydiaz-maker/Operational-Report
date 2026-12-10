@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,43 +7,108 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
   <style>
-    :root {
+    /* Brand tokens (adjuntos) */
+    :root, html[data-theme="light"] {
       --premium: #041739;
       --medium: #1d4370;
       --bright: #04bbf1;
-      --green: #4bb05b;
+      --green: #4ade80;
       --lime: #94c12e;
       --fuchsia: #e6007e;
       --amber: #f39200;
       --bg: #e8eef5;
+      --bg2: #f3f6fa;
       --card: #ffffff;
       --tx: #1a2332;
       --muted: #5a6a7a;
       --line: #d5dee8;
+      --hero-from: #041739;
+      --hero-to: #0a5f8a;
+      --stat-bg: #f4f8fb;
+      --ico-blue-bg: #e6f7fd;
+      --ico-green-bg: #eaf8f0;
+      --ico-amber-bg: #fff3e3;
+      --placeholder-bg: linear-gradient(135deg, #f7fafc, #eef3f8);
+      --shadow: 0 8px 24px rgba(4, 23, 57, .08);
+      --toolbar-bg: rgba(255, 255, 255, .12);
+      --toolbar-border: rgba(255, 255, 255, .28);
+    }
+    html[data-theme="dark"] {
+      --premium: #041739;
+      --medium: #1d4370;
+      --bright: #04bbf1;
+      --green: #22c55e;
+      --lime: #aad14a;
+      --fuchsia: #e6007e;
+      --amber: #f39200;
+      --bg: #071224;
+      --bg2: #0b1a33;
+      --card: #10233f;
+      --tx: #e8eef5;
+      --muted: #9ab4c8;
+      --line: #243b5c;
+      --hero-from: #020b18;
+      --hero-to: #1d4370;
+      --stat-bg: #152a48;
+      --ico-blue-bg: #12324a;
+      --ico-green-bg: #123528;
+      --ico-amber-bg: #3a2a12;
+      --placeholder-bg: linear-gradient(135deg, #152a48, #10233f);
+      --shadow: 0 10px 28px rgba(0, 0, 0, .35);
+      --toolbar-bg: rgba(255, 255, 255, .08);
+      --toolbar-border: rgba(255, 255, 255, .2);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: Montserrat, system-ui, sans-serif;
       color: var(--tx);
-      background: linear-gradient(180deg, #dfe8f2 0%, var(--bg) 40%, #f3f6fa 100%);
+      background: linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
       min-height: 100vh;
+    }
+    .topbar {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .tb-btn {
+      appearance: none;
+      border: 1px solid var(--toolbar-border);
+      background: var(--toolbar-bg);
+      color: #fff;
+      font: 600 12px/1 Montserrat, system-ui, sans-serif;
+      padding: 9px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      letter-spacing: .02em;
+    }
+    .tb-btn:hover, .tb-btn[aria-pressed="true"] {
+      background: rgba(4, 187, 241, .22);
+      border-color: var(--bright);
+    }
+    .tb-btn .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--lime);
     }
     .hero {
       position: relative;
       overflow: hidden;
-      background: linear-gradient(105deg, var(--premium) 0%, var(--medium) 55%, #0a5f8a 100%);
+      background: linear-gradient(105deg, var(--hero-from) 0%, var(--medium) 55%, var(--hero-to) 100%);
       color: #fff;
-      padding: 28px 32px 36px;
+      padding: 22px 32px 36px;
     }
     .hero::after {
       content: "";
       position: absolute;
-      right: -80px;
-      top: -60px;
-      width: 280px;
-      height: 280px;
+      right: -80px; top: -60px;
+      width: 280px; height: 280px;
       border-radius: 50%;
       background: radial-gradient(circle, rgba(4,187,241,.45) 0%, rgba(4,187,241,.08) 55%, transparent 70%);
       pointer-events: none;
@@ -88,20 +153,51 @@
     }
     .brand span { display: block; font-size: 11px; font-weight: 500; opacity: .75; margin-top: 4px; letter-spacing: .04em; }
 
-    .wrap { padding: 22px 20px 40px; max-width: 1280px; margin: 0 auto; }
+    .wrap { padding: 18px 20px 40px; max-width: 1280px; margin: 0 auto; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 0 0 16px;
+    }
+    .btn {
+      appearance: none;
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font: 700 13px/1 Montserrat, system-ui, sans-serif;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-primary { background: var(--bright); color: var(--premium); }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-secondary {
+      background: transparent;
+      color: var(--medium);
+      border: 1px solid var(--line);
+      background: var(--card);
+    }
+    html[data-theme="dark"] .btn-secondary { color: var(--tx); }
+    .btn:disabled { opacity: .55; cursor: wait; }
+
     .grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 16px;
     }
     @media (max-width: 980px) { .grid { grid-template-columns: 1fr 1fr; } }
-    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .hero { padding: 22px 18px 28px; } }
+    @media (max-width: 640px) {
+      .grid { grid-template-columns: 1fr; }
+      .hero { padding: 18px 16px 28px; }
+    }
 
     .card {
       background: var(--card);
       border-radius: 14px;
-      box-shadow: 0 8px 24px rgba(4, 23, 57, .08);
-      border: 1px solid rgba(29, 67, 112, .06);
+      box-shadow: var(--shadow);
+      border: 1px solid color-mix(in srgb, var(--medium) 12%, transparent);
       padding: 18px 18px 14px;
       display: flex;
       flex-direction: column;
@@ -121,8 +217,9 @@
       margin: 0 0 4px;
       font-size: 15px;
       font-weight: 700;
-      color: var(--premium);
+      color: var(--bright);
     }
+    html[data-theme="light"] .card h2 { color: var(--premium); }
     .card .hint {
       margin: 0 0 14px;
       font-size: 11px;
@@ -135,7 +232,7 @@
       flex: 1;
       border: 1.5px dashed var(--line);
       border-radius: 10px;
-      background: linear-gradient(135deg, #f7fafc, #eef3f8);
+      background: var(--placeholder-bg);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -152,7 +249,7 @@
       font-size: 11px;
       color: var(--muted);
     }
-    .foot b { color: var(--medium); font-weight: 600; }
+    .foot b { color: var(--lime); font-weight: 600; }
     .loading, .error {
       grid-column: 1 / -1;
       background: var(--card);
@@ -164,35 +261,20 @@
     }
     .error { color: #a12828; border: 1px solid #f0c2c2; }
 
-    /* Incidents gauge */
     .gauge-wrap { display: flex; align-items: center; gap: 16px; }
-    .gauge {
-      --p: 0;
-      width: 118px;
-      height: 70px;
-      position: relative;
-      flex-shrink: 0;
-    }
+    .gauge { width: 118px; height: 70px; position: relative; flex-shrink: 0; }
     .gauge svg { width: 118px; height: 70px; overflow: visible; }
     .gauge .val {
-      position: absolute;
-      left: 0; right: 0; bottom: 2px;
-      text-align: center;
-      font-size: 18px;
-      font-weight: 700;
-      color: var(--premium);
+      position: absolute; left: 0; right: 0; bottom: 2px;
+      text-align: center; font-size: 18px; font-weight: 700; color: var(--tx);
     }
     .gauge .lbl {
-      position: absolute;
-      left: 0; right: 0; bottom: -14px;
-      text-align: center;
-      font-size: 10px;
-      color: var(--muted);
-      font-weight: 600;
+      position: absolute; left: 0; right: 0; bottom: -14px;
+      text-align: center; font-size: 10px; color: var(--muted); font-weight: 600;
     }
     .inc-stats { display: grid; gap: 8px; flex: 1; }
     .stat {
-      background: #f4f8fb;
+      background: var(--stat-bg);
       border-radius: 8px;
       padding: 8px 10px;
       display: flex;
@@ -201,10 +283,9 @@
       gap: 8px;
     }
     .stat span { font-size: 11px; color: var(--muted); font-weight: 600; }
-    .stat b { font-size: 16px; color: var(--premium); }
+    .stat b { font-size: 16px; color: var(--tx); }
     .stat.bad b { color: var(--fuchsia); }
 
-    /* Changes / Requests icons */
     .metric-rows { display: grid; gap: 10px; }
     .metric {
       display: flex;
@@ -219,19 +300,74 @@
       display: grid; place-items: center; flex-shrink: 0;
     }
     .ico svg { width: 20px; height: 20px; }
-    .ico.blue { background: #e6f7fd; color: var(--bright); }
-    .ico.green { background: #eaf6ec; color: var(--green); }
-    .ico.amber { background: #fff3e3; color: var(--amber); }
-    .metric .txt { flex: 1; font-size: 13px; font-weight: 600; color: var(--medium); }
-    .metric .num { font-size: 20px; font-weight: 700; color: var(--premium); }
+    .ico.blue { background: var(--ico-blue-bg); color: var(--bright); }
+    .ico.green { background: var(--ico-green-bg); color: var(--green); }
+    .ico.amber { background: var(--ico-amber-bg); color: var(--amber); }
+    .metric .txt { flex: 1; font-size: 13px; font-weight: 600; color: var(--muted); }
+    html[data-theme="light"] .metric .txt { color: var(--medium); }
+    .metric .num { font-size: 20px; font-weight: 700; color: var(--tx); }
+
+    /* Tour */
+    .tour-overlay {
+      position: fixed; inset: 0; z-index: 80;
+      background: rgba(4, 23, 57, .55);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 24px;
+    }
+    .tour-overlay.on { display: flex; }
+    .tour-card {
+      width: min(440px, 100%);
+      background: var(--card);
+      color: var(--tx);
+      border-radius: 16px;
+      padding: 18px 18px 14px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--line);
+    }
+    .tour-card h3 { margin: 0 0 8px; font-size: 16px; color: var(--bright); }
+    html[data-theme="light"] .tour-card h3 { color: var(--premium); }
+    .tour-card p { margin: 0 0 14px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+    .tour-actions { display: flex; gap: 8px; justify-content: flex-end; }
+    .tour-spotlight {
+      position: fixed; z-index: 90; pointer-events: none;
+      border: 2px solid var(--bright);
+      border-radius: 14px;
+      box-shadow: 0 0 0 9999px rgba(4, 23, 57, .45);
+      transition: all .2s ease;
+      display: none;
+    }
+    .tour-spotlight.on { display: block; }
+    [data-tour-active="true"] { position: relative; z-index: 95; }
+
+    @media print {
+      .topbar, .actions, .tour-overlay, .tour-spotlight { display: none !important; }
+      body { background: #fff; color: #111; }
+      .card { break-inside: avoid; box-shadow: none; }
+      .hero { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    }
   </style>
 </head>
 <body>
   <header class="hero">
+    <div class="topbar" role="toolbar" aria-label="Board controls">
+      <button type="button" class="tb-btn" id="btnLang" data-tour="lang" aria-pressed="false">
+        <span id="langLabel">ES</span> / EN
+      </button>
+      <button type="button" class="tb-btn" id="btnTheme" data-tour="theme" aria-pressed="false">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="themeLabel">Light</span>
+      </button>
+      <button type="button" class="tb-btn" id="btnTour" data-tour="tour">
+        <span aria-hidden="true">?</span>
+        <span id="tourLabel">Tours</span>
+      </button>
+    </div>
     <div class="hero-inner">
       <div>
-        <p class="eyebrow">Holcim · Americas Digital Center</p>
-        <h1>LATAM IT PERFORMANCE<br>Executive Summary</h1>
+        <p class="eyebrow" id="eyebrow">Holcim · Americas Digital Center</p>
+        <h1 id="heroTitle">LATAM IT PERFORMANCE<br>Executive Summary</h1>
         <p class="sub" id="heroSub">Cargando datos…</p>
       </div>
       <div class="brand">
@@ -242,15 +378,136 @@
   </header>
 
   <main class="wrap">
+    <div class="actions">
+      <button type="button" class="btn btn-secondary" id="btnPdf" data-tour="pdf">Guardar PDF</button>
+      <button type="button" class="btn btn-primary" id="btnPpt" data-tour="ppt">Exportar a PowerPoint</button>
+    </div>
     <div class="grid" id="grid">
-      <div class="loading">Cargando Summary…</div>
+      <div class="loading" id="loadingMsg">Cargando Summary…</div>
     </div>
   </main>
 
+  <div class="tour-spotlight" id="tourSpot" aria-hidden="true"></div>
+  <div class="tour-overlay" id="tourOverlay" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+    <div class="tour-card">
+      <h3 id="tourTitle">Tour</h3>
+      <p id="tourText"></p>
+      <div class="tour-actions">
+        <button type="button" class="btn btn-secondary" id="tourSkip">Cerrar</button>
+        <button type="button" class="btn btn-primary" id="tourNext">Siguiente</button>
+      </div>
+    </div>
+  </div>
+
   <script>
+    var I18N = {
+      es: {
+        langLabel: 'ES',
+        themeLight: 'Claro',
+        themeDark: 'Oscuro',
+        tour: 'Tours',
+        pdf: 'Guardar PDF',
+        ppt: 'Exportar a PowerPoint',
+        loading: 'Cargando Summary…',
+        loadingSub: 'Cargando datos…',
+        failSub: 'No se pudieron cargar los datos.',
+        heroTitle: 'LATAM IT PERFORMANCE<br>Executive Summary',
+        eyebrow: 'Holcim · Americas Digital Center',
+        heroSub: function (d) {
+          return 'Cifras en YTD ' + d.year + '. Datos actualizados: ' + (d.updated || '—');
+        },
+        projects: function (m, y) { return 'Proyectos a ' + m + ' ' + y; },
+        incidents: function (y) { return 'Incidentes ' + y; },
+        incidentsHint: 'Errores o fallas resueltas de cualquier tipo',
+        changes: function (y) { return 'Changes ' + y; },
+        changesHint: 'Mejoras o correcciones a una solución existente',
+        requests: function (y) { return 'Requests ' + y; },
+        requestsHint: 'Tareas estándar del día a día',
+        cyber: function (m, y) { return 'Cybersecurity highlights ' + m + ' ' + y; },
+        core: function (m, y) { return 'Disponibilidad Core Systems & network – ' + m + ' ' + y; },
+        building: 'Cajita en construcción',
+        highlightsPending: '<b>Highlights</b> — pendiente',
+        highlightsInc: '<b>Highlights</b> — ver pestaña Incidents',
+        highlightsCh: '<b>Highlights</b> — ver pestaña Changes',
+        highlightsRq: '<b>Highlights</b> — ver pestaña Request',
+        outOfSla: 'Fuera de SLA',
+        totalInc: 'Total de incidentes',
+        created: 'Created',
+        closed: 'Closed',
+        active: 'Active',
+        tourSkip: 'Cerrar',
+        tourNext: 'Siguiente',
+        tourDone: 'Listo',
+        tourSteps: [
+          { key: 'lang', title: 'Idioma', text: 'Cambia todo el tablero entre español e inglés (textos del Summary y etiquetas).' },
+          { key: 'theme', title: 'Tema', text: 'Alterna light/dark con los colores de marca Holcim (premium blue, medium green, lime, cyan, dark blue).' },
+          { key: 'tour', title: 'Tours', text: 'Este botón inicia la guía de cada control del Summary.' },
+          { key: 'pdf', title: 'Guardar PDF', text: 'Abre el diálogo de impresión del navegador para guardar o imprimir el Summary en PDF.' },
+          { key: 'ppt', title: 'Exportar a PowerPoint', text: 'Genera un PPTX con las tarjetas del Executive Summary (Incidents, Changes, Requests).' }
+        ],
+        pptFail: 'No se pudo generar el PowerPoint.',
+        pptLoading: 'Generando…'
+      },
+      en: {
+        langLabel: 'EN',
+        themeLight: 'Light',
+        themeDark: 'Dark',
+        tour: 'Tours',
+        pdf: 'Save PDF',
+        ppt: 'Export to PowerPoint',
+        loading: 'Loading Summary…',
+        loadingSub: 'Loading data…',
+        failSub: 'Could not load data.',
+        heroTitle: 'LATAM IT PERFORMANCE<br>Executive Summary',
+        eyebrow: 'Holcim · Americas Digital Center',
+        heroSub: function (d) {
+          return 'All numbers are expressed in YTD ' + d.year + '. Data updated: ' + (d.updated || '—');
+        },
+        projects: function (m, y) { return 'Projects as of ' + m + ' ' + y; },
+        incidents: function (y) { return 'Incidents ' + y; },
+        incidentsHint: 'Any type of resolved error or failure',
+        changes: function (y) { return 'Changes ' + y; },
+        changesHint: 'Improvements or fixes to an existing solution',
+        requests: function (y) { return 'Requests ' + y; },
+        requestsHint: 'Standard everyday tasks',
+        cyber: function (m, y) { return 'Cybersecurity highlights ' + m + ' ' + y; },
+        core: function (m, y) { return 'Core Systems & network availability – ' + m + ' ' + y; },
+        building: 'Box under construction',
+        highlightsPending: '<b>Highlights</b> — pending',
+        highlightsInc: '<b>Highlights</b> — see Incidents tab',
+        highlightsCh: '<b>Highlights</b> — see Changes tab',
+        highlightsRq: '<b>Highlights</b> — see Request tab',
+        outOfSla: 'Out of the SLA',
+        totalInc: 'Total Incidents',
+        created: 'Created',
+        closed: 'Closed',
+        active: 'Active',
+        tourSkip: 'Close',
+        tourNext: 'Next',
+        tourDone: 'Done',
+        tourSteps: [
+          { key: 'lang', title: 'Language', text: 'Switches the whole Summary between Spanish and English.' },
+          { key: 'theme', title: 'Theme', text: 'Toggles light/dark using Holcim brand tokens (premium blue, medium green, lime, cyan, dark blue).' },
+          { key: 'tour', title: 'Tours', text: 'Walks through each control on this page.' },
+          { key: 'pdf', title: 'Save PDF', text: 'Opens the browser print dialog so you can save the Summary as PDF.' },
+          { key: 'ppt', title: 'Export to PowerPoint', text: 'Builds a PPTX with the Executive Summary cards (Incidents, Changes, Requests).' }
+        ],
+        pptFail: 'Could not generate the PowerPoint.',
+        pptLoading: 'Generating…'
+      }
+    };
+
+    var ui = {
+      lang: localStorage.getItem('la_report_lang') || 'es',
+      theme: localStorage.getItem('la_report_theme') || 'light',
+      data: null,
+      tourIndex: -1
+    };
+
+    function t() { return I18N[ui.lang] || I18N.es; }
     function fmt(n) {
       if (n == null || isNaN(n)) return '–';
-      return Number(n).toLocaleString('es-CO');
+      return Number(n).toLocaleString(ui.lang === 'en' ? 'en-US' : 'es-CO');
     }
     function esc(s) {
       return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -266,19 +523,17 @@
     function gaugeSvg(pct) {
       var p = pct == null ? 0 : Math.max(0, Math.min(100, pct));
       var color = slaColor(pct);
-      // semicircle path length ≈ π * r with r=50 → ~157
       var len = 157;
       var dash = (p / 100) * len;
       return '' +
-        '<div class="gauge" style="--p:' + p + '">' +
+        '<div class="gauge">' +
         '<svg viewBox="0 0 120 70" aria-hidden="true">' +
         '<path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#e3ebf3" stroke-width="12" stroke-linecap="round"/>' +
         '<path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="' + color + '" stroke-width="12" stroke-linecap="round" ' +
         'stroke-dasharray="' + dash.toFixed(1) + ' ' + len + '" />' +
         '</svg>' +
         '<div class="val">' + (pct == null ? '–' : pct.toFixed(2) + '%') + '</div>' +
-        '<div class="lbl">SLA</div>' +
-        '</div>';
+        '<div class="lbl">SLA</div></div>';
     }
     function iconDoc() {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
@@ -301,13 +556,35 @@
         '</article>';
     }
     function placeholderBody(msg) {
-      return '<div class="placeholder">' + esc(msg || 'Datos aún no conectados') + '</div>';
+      return '<div class="placeholder">' + esc(msg) + '</div>';
+    }
+
+    function applyChrome() {
+      var x = t();
+      document.documentElement.lang = ui.lang;
+      document.documentElement.setAttribute('data-theme', ui.theme);
+      document.getElementById('langLabel').textContent = x.langLabel;
+      document.getElementById('btnLang').setAttribute('aria-pressed', ui.lang === 'en' ? 'true' : 'false');
+      document.getElementById('themeLabel').textContent = ui.theme === 'dark' ? x.themeDark : x.themeLight;
+      document.getElementById('btnTheme').setAttribute('aria-pressed', ui.theme === 'dark' ? 'true' : 'false');
+      document.getElementById('tourLabel').textContent = x.tour;
+      document.getElementById('btnPdf').textContent = x.pdf;
+      document.getElementById('btnPpt').textContent = x.ppt;
+      document.getElementById('eyebrow').textContent = x.eyebrow;
+      document.getElementById('heroTitle').innerHTML = x.heroTitle;
+      document.getElementById('tourSkip').textContent = x.tourSkip;
+      var loading = document.getElementById('loadingMsg');
+      if (loading) loading.textContent = x.loading;
+      if (ui.data) render(ui.data);
+      else if (!document.getElementById('grid').querySelector('.card')) {
+        document.getElementById('heroSub').textContent = x.loadingSub;
+      }
     }
 
     function render(d) {
-      document.getElementById('heroSub').textContent =
-        'All numbers are expressed in YTD ' + d.year + '. Data updated: ' + (d.updated || '—');
-
+      ui.data = d;
+      var x = t();
+      document.getElementById('heroSub').textContent = x.heroSub(d);
       var inc = d.incidents || {};
       var ch = d.changes || {};
       var rq = d.requests || {};
@@ -316,46 +593,174 @@
       var incBody =
         '<div class="gauge-wrap">' + gaugeSvg(inc.slaPct) +
         '<div class="inc-stats">' +
-        '<div class="stat bad"><span>Out of the SLA</span><b>' + esc(fmt(inc.outOfSla)) + '</b></div>' +
-        '<div class="stat"><span>Total Incidents</span><b>' + esc(fmt(inc.total)) + '</b></div>' +
+        '<div class="stat bad"><span>' + esc(x.outOfSla) + '</span><b>' + esc(fmt(inc.outOfSla)) + '</b></div>' +
+        '<div class="stat"><span>' + esc(x.totalInc) + '</span><b>' + esc(fmt(inc.total)) + '</b></div>' +
         '</div></div>';
 
       var chBody = '<div class="metric-rows">' +
-        metricRow('blue', iconDoc(), 'Created', ch.created) +
-        metricRow('green', iconCheck(), 'Closed', ch.closed) +
-        metricRow('amber', iconClock(), 'Active', ch.active) +
+        metricRow('blue', iconDoc(), x.created, ch.created) +
+        metricRow('green', iconCheck(), x.closed, ch.closed) +
+        metricRow('amber', iconClock(), x.active, ch.active) +
         '</div>';
 
       var rqBody = '<div class="metric-rows">' +
-        metricRow('blue', iconDoc(), 'Created', rq.created) +
-        metricRow('green', iconCheck(), 'Closed', rq.closed) +
-        metricRow('amber', iconClock(), 'Active', rq.active) +
+        metricRow('blue', iconDoc(), x.created, rq.created) +
+        metricRow('green', iconCheck(), x.closed, rq.closed) +
+        metricRow('amber', iconClock(), x.active, rq.active) +
         '</div>';
 
       document.getElementById('grid').innerHTML = [
-        card('Projects as of ' + month + ' ' + d.year, '', placeholderBody('Cajita en construcción'), '<b>Highlights</b> — pendiente'),
-        card('Incidents ' + d.year, 'Any type of resolved error or failure', incBody, '<b>Highlights</b> — ver pestaña Incidents (próximamente)'),
-        card('Changes ' + d.year, 'Improvements or fixes to an existing solution', chBody, '<b>Highlights</b> — ver pestaña Changes (próximamente)'),
-        card('Requests ' + d.year, 'Standard everyday tasks', rqBody, '<b>Highlights</b> — ver pestaña Request (próximamente)'),
-        card('Cybersecurity highlights ' + month + ' ' + d.year, '', placeholderBody('Cajita en construcción'), '<b>Highlights</b> — pendiente'),
-        card('Core Systems & network availability – ' + month + ' ' + d.year, '', placeholderBody('Cajita en construcción'), '<b>Highlights</b> — pendiente'),
+        card(x.projects(month, d.year), '', placeholderBody(x.building), x.highlightsPending),
+        card(x.incidents(d.year), x.incidentsHint, incBody, x.highlightsInc),
+        card(x.changes(d.year), x.changesHint, chBody, x.highlightsCh),
+        card(x.requests(d.year), x.requestsHint, rqBody, x.highlightsRq),
+        card(x.cyber(month, d.year), '', placeholderBody(x.building), x.highlightsPending),
+        card(x.core(month, d.year), '', placeholderBody(x.building), x.highlightsPending),
       ].join('');
     }
 
     function fail(err) {
-      document.getElementById('heroSub').textContent = 'No se pudieron cargar los datos.';
+      var x = t();
+      document.getElementById('heroSub').textContent = x.failSub;
       document.getElementById('grid').innerHTML =
-        '<div class="error">Error: ' + esc((err && err.message) || err || 'desconocido') +
-        '. Verifica SHEET_ID y que existan las pestañas sn_incident, sn_sc_task y sn_change_request.</div>';
+        '<div class="error">Error: ' + esc((err && err.message) || err || 'unknown') +
+        '. SHEET_ID / sn_incident · sn_sc_task · sn_change_request.</div>';
     }
+
+    function exportPdf() { window.print(); }
+
+    async function exportPpt() {
+      var x = t();
+      var btn = document.getElementById('btnPpt');
+      if (typeof PptxGenJS === 'undefined') {
+        alert(x.pptFail);
+        return;
+      }
+      var d = ui.data;
+      if (!d) return;
+      btn.disabled = true;
+      var prev = btn.textContent;
+      btn.textContent = x.pptLoading;
+      try {
+        var pptx = new PptxGenJS();
+        pptx.layout = 'LAYOUT_WIDE';
+        pptx.title = 'LA - Monthly Operations Report';
+        var slide = pptx.addSlide();
+        slide.addShape('rect', { x: 0, y: 0, w: 13.3, h: 7.5, fill: { color: '041739' } });
+        slide.addText('HOLCIM', { x: 0.6, y: 0.5, w: 4, h: 0.3, fontFace: 'Montserrat', fontSize: 12, color: ui.theme === 'dark' ? 'AAD14A' : '94C12E', bold: true });
+        slide.addText('LATAM IT PERFORMANCE', { x: 0.6, y: 1.1, w: 12, h: 0.5, fontFace: 'Montserrat', fontSize: 28, color: 'FFFFFF', bold: true });
+        slide.addText('Executive Summary · YTD ' + d.year, { x: 0.6, y: 1.7, w: 12, h: 0.35, fontFace: 'Montserrat', fontSize: 16, color: '04BBF1' });
+        slide.addText(x.heroSub(d), { x: 0.6, y: 2.2, w: 12, h: 0.35, fontFace: 'Montserrat', fontSize: 12, color: 'FFFFFF' });
+
+        var inc = d.incidents || {};
+        var ch = d.changes || {};
+        var rq = d.requests || {};
+        var cell = function (text, opt) {
+          return { text: String(text), options: Object.assign({ fontFace: 'Montserrat', fontSize: 12, color: '17262F', align: 'center', valign: 'middle' }, opt || {}) };
+        };
+        var head = function (text) {
+          return cell(text, { fill: { color: '1D4370' }, color: 'FFFFFF', bold: true });
+        };
+        var table = pptx.addSlide();
+        table.addText(x.incidents(d.year), { x: 0.5, y: 0.35, w: 12, h: 0.4, fontFace: 'Montserrat', fontSize: 18, color: '041739', bold: true });
+        table.addTable([
+          [head('SLA %'), head(x.outOfSla), head(x.totalInc)],
+          [cell(inc.slaPct == null ? '–' : Number(inc.slaPct).toFixed(2) + '%'), cell(fmt(inc.outOfSla), { color: 'E6007E', bold: true }), cell(fmt(inc.total))]
+        ], { x: 0.5, y: 1, w: 12.2, colW: [4, 4, 4.2], border: [{ pt: 0.4, color: 'DDE3EA' }, { pt: 0.4, color: 'DDE3EA' }, { pt: 0.4, color: 'DDE3EA' }, { pt: 0.4, color: 'DDE3EA' }] });
+
+        table.addText(x.changes(d.year) + ' / ' + x.requests(d.year), { x: 0.5, y: 2.4, w: 12, h: 0.4, fontFace: 'Montserrat', fontSize: 18, color: '041739', bold: true });
+        table.addTable([
+          [head(''), head(x.created), head(x.closed), head(x.active)],
+          [cell('Changes', { align: 'left', bold: true }), cell(fmt(ch.created)), cell(fmt(ch.closed)), cell(fmt(ch.active))],
+          [cell('Requests', { align: 'left', bold: true }), cell(fmt(rq.created)), cell(fmt(rq.closed)), cell(fmt(rq.active))]
+        ], { x: 0.5, y: 3, w: 12.2, colW: [3.2, 3, 3, 3], border: [{ pt: 0.4, color: 'DDE3EA' }, { pt: 0.4, color: 'DDE3EA' }, { pt: 0.4, color: 'DDE3EA' }, { pt: 0.4, color: 'DDE3EA' }] });
+
+        await pptx.writeFile({ fileName: 'LA-Monthly-Operations-Summary.pptx' });
+      } catch (e) {
+        console.error(e);
+        alert(x.pptFail);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prev;
+      }
+    }
+
+    function clearTourHighlight() {
+      document.querySelectorAll('[data-tour-active="true"]').forEach(function (el) {
+        el.removeAttribute('data-tour-active');
+      });
+      document.getElementById('tourSpot').classList.remove('on');
+    }
+
+    function highlightTourTarget(key) {
+      clearTourHighlight();
+      var el = document.querySelector('[data-tour="' + key + '"]');
+      var spot = document.getElementById('tourSpot');
+      if (!el) return;
+      el.setAttribute('data-tour-active', 'true');
+      var r = el.getBoundingClientRect();
+      spot.style.top = (r.top - 6) + 'px';
+      spot.style.left = (r.left - 6) + 'px';
+      spot.style.width = (r.width + 12) + 'px';
+      spot.style.height = (r.height + 12) + 'px';
+      spot.classList.add('on');
+    }
+
+    function showTourStep() {
+      var x = t();
+      var steps = x.tourSteps;
+      if (ui.tourIndex < 0 || ui.tourIndex >= steps.length) {
+        endTour();
+        return;
+      }
+      var step = steps[ui.tourIndex];
+      document.getElementById('tourTitle').textContent = step.title;
+      document.getElementById('tourText').textContent = step.text;
+      document.getElementById('tourNext').textContent = ui.tourIndex === steps.length - 1 ? x.tourDone : x.tourNext;
+      document.getElementById('tourOverlay').classList.add('on');
+      highlightTourTarget(step.key);
+    }
+
+    function startTour() {
+      ui.tourIndex = 0;
+      showTourStep();
+    }
+    function endTour() {
+      ui.tourIndex = -1;
+      document.getElementById('tourOverlay').classList.remove('on');
+      clearTourHighlight();
+    }
+
+    document.getElementById('btnLang').addEventListener('click', function () {
+      ui.lang = ui.lang === 'es' ? 'en' : 'es';
+      localStorage.setItem('la_report_lang', ui.lang);
+      applyChrome();
+    });
+    document.getElementById('btnTheme').addEventListener('click', function () {
+      ui.theme = ui.theme === 'light' ? 'dark' : 'light';
+      localStorage.setItem('la_report_theme', ui.theme);
+      applyChrome();
+    });
+    document.getElementById('btnTour').addEventListener('click', startTour);
+    document.getElementById('btnPdf').addEventListener('click', exportPdf);
+    document.getElementById('btnPpt').addEventListener('click', exportPpt);
+    document.getElementById('tourSkip').addEventListener('click', endTour);
+    document.getElementById('tourNext').addEventListener('click', function () {
+      ui.tourIndex += 1;
+      showTourStep();
+    });
+    window.addEventListener('resize', function () {
+      if (ui.tourIndex >= 0) showTourStep();
+    });
+
+    applyChrome();
 
     if (typeof google !== 'undefined' && google.script && google.script.run) {
       google.script.run.withSuccessHandler(render).withFailureHandler(fail).getSummaryData();
     } else {
-      // Vista local de maqueta (sin Apps Script)
       render({
         year: new Date().getFullYear(),
-        asOfMonth: 'November',
+        asOfMonth: ui.lang === 'en' ? 'November' : 'November',
         updated: '—',
         incidents: { total: 0, closed: 0, outOfSla: 0, slaPct: null },
         changes: { created: 0, closed: 0, active: 0 },
