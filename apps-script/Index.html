@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     /* Brand tokens (adjuntos) */
     :root, html[data-theme="light"] {
@@ -68,6 +69,112 @@
       background: linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
       min-height: 100vh;
     }
+    .app-nav {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      padding: 10px 20px 0;
+      background: var(--card);
+      border-bottom: 1px solid var(--line);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .app-nav button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: 700 13px/1 Montserrat, system-ui, sans-serif;
+      padding: 12px 14px 14px;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+    }
+    .app-nav button.on {
+      color: var(--bright);
+      border-bottom-color: var(--bright);
+    }
+    html[data-theme="light"] .app-nav button.on { color: var(--premium); border-bottom-color: var(--bright); }
+    .panel { display: none; }
+    .panel.on { display: block; }
+    .tab-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+      margin: 0 0 14px;
+    }
+    .tab-tools select, .tab-tools .chip {
+      font: 600 12px/1.2 Montserrat, system-ui, sans-serif;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--tx);
+      padding: 9px 10px;
+    }
+    .subtabs {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin: 0 0 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .subtabs button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: 700 12px/1 Montserrat, system-ui, sans-serif;
+      padding: 10px 12px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+    }
+    .subtabs button.on {
+      color: var(--bright);
+      border-bottom-color: var(--bright);
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 900px) { .kpis { grid-template-columns: 1fr 1fr; } }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+    .kpi b { display: block; font-size: 22px; color: var(--tx); }
+    .kpi span { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+    .tw { overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+    .tw table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .tw th, .tw td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+    .tw th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; background: var(--stat-bg); position: sticky; top: 0; }
+    .note-inline { color: var(--muted); font-size: 12px; font-weight: 600; margin: 0 0 12px; }
+    .panel .wrap { padding-top: 18px; padding-bottom: 40px; }
+    .panel h2.page-title { margin: 8px 0 6px; color: var(--tx); font-size: 22px; }
+    .card-block {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    .card-block h3 { margin: 0 0 10px; font-size: 15px; color: var(--tx); }
+    .card-block .note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .sla-ok { color: #04bbf1; font-weight: 700; }
+    .sla-mid { color: #d99a00; font-weight: 700; }
+    .sla-bad { color: #d8452b; font-weight: 700; }
+    .sla-out { color: #e6007e; font-weight: 700; }
+    .chart-box { position: relative; height: 260px; }
+    .filter-group { display: flex; flex-direction: column; gap: 4px; min-width: 160px; }
+    .filter-group label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .filter-group select { min-width: 180px; }
+
     .topbar {
       display: flex;
       justify-content: flex-end;
@@ -404,42 +511,99 @@
   </style>
 </head>
 <body>
-  <header class="hero">
-    <div class="topbar" role="toolbar" aria-label="Board controls">
-      <button type="button" class="tb-btn" id="btnLang" data-tour="lang" aria-pressed="false">
-        <span id="langLabel">ES</span> / EN
-      </button>
-      <button type="button" class="tb-btn" id="btnTheme" data-tour="theme" aria-pressed="false">
-        <span class="dot" aria-hidden="true"></span>
-        <span id="themeLabel">Light</span>
-      </button>
-      <button type="button" class="tb-btn" id="btnTour" data-tour="tour">
-        <span aria-hidden="true">?</span>
-        <span id="tourLabel">Tours</span>
-      </button>
-    </div>
-    <div class="hero-inner">
-      <div>
-        <p class="eyebrow" id="eyebrow">Holcim · Americas Digital Center</p>
-        <h1 id="heroTitle">LATAM IT PERFORMANCE<br>Executive Summary</h1>
-        <p class="sub" id="heroSub">Cargando datos…</p>
-      </div>
-      <div class="brand">
-        Holcim
-        <span>Americas Digital Center</span>
-      </div>
-    </div>
-  </header>
+  <nav class="app-nav" role="tablist" aria-label="Modules">
+    <button type="button" class="on" data-module="summary" id="navSummary">Summary</button>
+    <button type="button" data-module="incidents" id="navIncidents">Incidents</button>
+    <button type="button" data-module="request" id="navRequest">Request</button>
+    <button type="button" data-module="changes" id="navChanges">Changes</button>
+  </nav>
 
-  <main class="wrap">
-    <div class="actions">
-      <button type="button" class="btn btn-secondary" id="btnPdf" data-tour="pdf">Guardar PDF</button>
-      <button type="button" class="btn btn-primary" id="btnPpt" data-tour="ppt">Exportar a PowerPoint</button>
-    </div>
-    <div class="grid" id="grid">
-      <div class="loading" id="loadingMsg">Cargando Summary…</div>
-    </div>
-  </main>
+  <div class="panel on" id="panel-summary">
+    <header class="hero">
+      <div class="topbar" role="toolbar" aria-label="Board controls">
+        <button type="button" class="tb-btn" id="btnLang" data-tour="lang" aria-pressed="false">
+          <span id="langLabel">ES</span> / EN
+        </button>
+        <button type="button" class="tb-btn" id="btnTheme" data-tour="theme" aria-pressed="false">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="themeLabel">Light</span>
+        </button>
+        <button type="button" class="tb-btn" id="btnTour" data-tour="tour">
+          <span aria-hidden="true">?</span>
+          <span id="tourLabel">Tours</span>
+        </button>
+      </div>
+      <div class="hero-inner">
+        <div>
+          <p class="eyebrow" id="eyebrow">Holcim · Americas Digital Center</p>
+          <h1 id="heroTitle">LATAM IT PERFORMANCE<br>Executive Summary</h1>
+          <p class="sub" id="heroSub">Cargando datos…</p>
+        </div>
+        <div class="brand">
+          Holcim
+          <span>Americas Digital Center</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div class="actions">
+        <button type="button" class="btn btn-secondary" id="btnPdf" data-tour="pdf">Guardar PDF</button>
+        <button type="button" class="btn btn-primary" id="btnPpt" data-tour="ppt">Exportar a PowerPoint</button>
+      </div>
+      <div class="grid" id="grid">
+        <div class="loading" id="loadingMsg">Cargando Summary…</div>
+      </div>
+    </main>
+  </div>
+
+  <div class="panel" id="panel-incidents">
+    <main class="wrap">
+      <h2 class="page-title">Incidents</h2>
+      <p class="note-inline" id="incUpdated"></p>
+      <div class="tab-tools" id="incFilters"></div>
+      <div class="subtabs" id="incSubtabs" role="tablist">
+        <button type="button" class="on" data-view="general">General</button>
+        <button type="button" data-view="data">Data</button>
+        <button type="button" data-view="country">Data por país</button>
+        <button type="button" data-view="team">Data por team</button>
+        <button type="button" data-view="trend">Tendencias</button>
+      </div>
+      <div id="incBody"><div class="loading">Cargando Incidents…</div></div>
+    </main>
+  </div>
+
+  <div class="panel" id="panel-request">
+    <main class="wrap">
+      <h2 class="page-title">Request</h2>
+      <p class="note-inline" id="rqUpdated"></p>
+      <div class="tab-tools" id="rqFilters"></div>
+      <div class="subtabs" id="rqSubtabs" role="tablist">
+        <button type="button" class="on" data-view="general">General</button>
+        <button type="button" data-view="data">Data</button>
+        <button type="button" data-view="country">Data por país</button>
+        <button type="button" data-view="team">Data por team</button>
+        <button type="button" data-view="trend">Tendencias</button>
+      </div>
+      <div id="rqBody"><div class="loading">Cargando Request…</div></div>
+    </main>
+  </div>
+
+  <div class="panel" id="panel-changes">
+    <main class="wrap">
+      <h2 class="page-title">Changes</h2>
+      <p class="note-inline" id="chUpdated"></p>
+      <div class="tab-tools" id="chFilters"></div>
+      <div class="subtabs" id="chSubtabs" role="tablist">
+        <button type="button" class="on" data-view="general">General</button>
+        <button type="button" data-view="data">Data</button>
+        <button type="button" data-view="country">Data por país</button>
+        <button type="button" data-view="team">Data por team</button>
+        <button type="button" data-view="trend">Tendencias</button>
+      </div>
+      <div id="chBody"><div class="loading">Cargando Changes…</div></div>
+    </main>
+  </div>
 
   <div class="tour-spotlight" id="tourSpot" aria-hidden="true"></div>
   <div class="tour-overlay" id="tourOverlay" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
@@ -890,6 +1054,395 @@
     });
     window.addEventListener('resize', function () {
       if (ui.tourIndex >= 0) showTourStep();
+    });
+
+    /* ===== Unified modules: Summary | Incidents | Request | Changes ===== */
+    var modules = {
+      current: 'summary',
+      incidents: { data: null, view: 'general', filters: { country: '', equipo: '', area: '' }, chart: null },
+      request: { data: null, view: 'general', filters: { country: '', equipo: '', area: '' }, chart: null },
+      changes: { data: null, view: 'general', filters: { country: '', equipo: '', area: '' }, chart: null }
+    };
+
+    function slaPctOf(row) {
+      if (!row || !row.closed) return null;
+      return (1 - (Number(row.slaOut || 0) / Number(row.closed))) * 100;
+    }
+    function slaClass(p) {
+      if (p == null) return '';
+      if (p < 80) return 'sla-bad';
+      if (p < 95) return 'sla-mid';
+      return 'sla-ok';
+    }
+    function destroyChart(mod) {
+      if (modules[mod] && modules[mod].chart) {
+        try { modules[mod].chart.destroy(); } catch (e) {}
+        modules[mod].chart = null;
+      }
+    }
+    function uniqueSorted(list) {
+      return list.filter(Boolean).sort(function (a, b) {
+        return String(a).localeCompare(String(b), 'es');
+      });
+    }
+    function filterSelectHtml(id, label, options, selected) {
+      var opts = ['<option value="">Todos</option>'].concat(options.map(function (o) {
+        return '<option value="' + esc(o) + '"' + (selected === o ? ' selected' : '') + '>' + esc(o) + '</option>';
+      }));
+      return '<div class="filter-group"><label for="' + id + '">' + esc(label) + '</label>' +
+        '<select id="' + id + '">' + opts.join('') + '</select></div>';
+    }
+    function kpiHtml(items) {
+      return '<div class="kpis">' + items.map(function (it) {
+        return '<div class="kpi"><b>' + it.value + '</b><span>' + esc(it.label) + '</span></div>';
+      }).join('') + '</div>';
+    }
+    function namedAggTable(rows, label) {
+      if (!rows.length) return '<p class="note-inline">Sin filas con datos &gt; 0.</p>';
+      var body = rows.map(function (row) {
+        var p = slaPctOf(row);
+        return '<tr>' +
+          '<td>' + esc(row.name) + '</td>' +
+          '<td>' + fmt(row.total) + '</td>' +
+          '<td>' + fmt(row.closed) + '</td>' +
+          '<td class="sla-out">' + fmt(row.slaOut) + '</td>' +
+          '<td class="' + slaClass(p) + '">' + (p == null ? '–' : p.toFixed(1) + '%') + '</td>' +
+          '<td>' + fmt(row.p1) + '</td><td>' + fmt(row.p2) + '</td><td>' + fmt(row.p3) + '</td>' +
+          '</tr>';
+      }).join('');
+      return '<div class="tw"><table><thead><tr>' +
+        '<th>' + esc(label) + '</th><th>Incidentes</th><th>Cerrados</th>' +
+        '<th>Fuera de SLA</th><th>Cumplimiento SLA</th><th>P1</th><th>P2</th><th>P3</th>' +
+        '</tr></thead><tbody>' + body + '</tbody></table></div>';
+    }
+    function companyAggTable(rows) {
+      if (!rows.length) return '<p class="note-inline">Sin empresas con incidentes.</p>';
+      var body = rows.map(function (row) {
+        var p = slaPctOf(row);
+        return '<tr>' +
+          '<td>' + esc(row.name) + '</td><td>' + esc(row.country) + '</td>' +
+          '<td>' + fmt(row.total) + '</td><td>' + fmt(row.closed) + '</td>' +
+          '<td class="sla-out">' + fmt(row.slaOut) + '</td>' +
+          '<td class="' + slaClass(p) + '">' + (p == null ? '–' : p.toFixed(1) + '%') + '</td>' +
+          '<td>' + fmt(row.p1) + '</td><td>' + fmt(row.p2) + '</td><td>' + fmt(row.p3) + '</td>' +
+          '</tr>';
+      }).join('');
+      return '<div class="tw"><table><thead><tr>' +
+        '<th>Empresa</th><th>País</th><th>Incidentes</th><th>Cerrados</th>' +
+        '<th>Fuera de SLA</th><th>Cumplimiento SLA</th><th>P1</th><th>P2</th><th>P3</th>' +
+        '</tr></thead><tbody>' + body + '</tbody></table></div>';
+    }
+    function countryAggFromCompanies(companies) {
+      var map = {};
+      companies.forEach(function (c) {
+        var key = c.country || 'Sin dato';
+        var g = map[key] || (map[key] = { name: key, p1: 0, p2: 0, p3: 0, closed: 0, slaOut: 0, total: 0 });
+        g.p1 += c.p1 || 0; g.p2 += c.p2 || 0; g.p3 += c.p3 || 0;
+        g.closed += c.closed || 0; g.slaOut += c.slaOut || 0; g.total += c.total || 0;
+      });
+      return Object.keys(map).map(function (k) { return map[k]; })
+        .filter(function (r) { return r.total > 0 && r.name !== 'Sin dato'; })
+        .sort(function (a, b) { return b.total - a.total; });
+    }
+    function simpleCountTable(rows, label) {
+      if (!rows.length) return '<p class="note-inline">Sin datos.</p>';
+      var body = rows.map(function (r) {
+        return '<tr><td>' + esc(r.name) + '</td><td>' + fmt(r.total) + '</td></tr>';
+      }).join('');
+      return '<div class="tw"><table><thead><tr><th>' + esc(label) + '</th><th>Total</th></tr></thead><tbody>' +
+        body + '</tbody></table></div>';
+    }
+    function filteredIncidents(data, filters) {
+      var companies = (data.companies || []).filter(function (c) {
+        if (filters.country && c.country !== filters.country) return false;
+        return true;
+      });
+      var areas = (data.areas || []).filter(function (a) {
+        if (filters.area && a.name !== filters.area) return false;
+        return true;
+      });
+      var equipos = (data.equipos || []).filter(function (e) {
+        if (filters.equipo && e.name !== filters.equipo) return false;
+        return true;
+      });
+      return { companies: companies, areas: areas, equipos: equipos, months: data.months || [], year: data.year };
+    }
+    function sumAgg(rows) {
+      return rows.reduce(function (acc, r) {
+        acc.total += r.total || 0;
+        acc.closed += r.closed || 0;
+        acc.slaOut += r.slaOut || 0;
+        acc.p1 += r.p1 || 0;
+        acc.p2 += r.p2 || 0;
+        acc.p3 += r.p3 || 0;
+        return acc;
+      }, { total: 0, closed: 0, slaOut: 0, p1: 0, p2: 0, p3: 0 });
+    }
+    function renderIncidentsView() {
+      var st = modules.incidents;
+      if (!st.data) return;
+      var f = filteredIncidents(st.data, st.filters);
+      var body = document.getElementById('incBody');
+      destroyChart('incidents');
+      var countries = uniqueSorted((st.data.companies || []).map(function (c) { return c.country; }));
+      var equipos = uniqueSorted((st.data.equipos || []).map(function (e) { return e.name; }));
+      var areas = uniqueSorted((st.data.areas || []).map(function (a) { return a.name; }));
+      document.getElementById('incFilters').innerHTML =
+        filterSelectHtml('incCountry', 'País', countries, st.filters.country) +
+        filterSelectHtml('incEquipo', 'Equipo', equipos, st.filters.equipo) +
+        filterSelectHtml('incArea', 'Área', areas, st.filters.area);
+      document.getElementById('incCountry').onchange = function () { st.filters.country = this.value; renderIncidentsView(); };
+      document.getElementById('incEquipo').onchange = function () { st.filters.equipo = this.value; renderIncidentsView(); };
+      document.getElementById('incArea').onchange = function () { st.filters.area = this.value; renderIncidentsView(); };
+
+      var sum = sumAgg(f.companies);
+      if (st.filters.equipo) sum = sumAgg(f.equipos);
+      else if (st.filters.area) sum = sumAgg(f.areas);
+      var sla = sum.closed ? (1 - sum.slaOut / sum.closed) * 100 : null;
+      var html = '';
+
+      if (st.view === 'general') {
+        html = kpiHtml([
+          { label: 'Total incidentes', value: fmt(sum.total) },
+          { label: 'Cerrados', value: fmt(sum.closed) },
+          { label: 'Fuera de SLA', value: fmt(sum.slaOut) },
+          { label: 'Cumplimiento SLA', value: sla == null ? '–' : sla.toFixed(2) + '%' }
+        ]) +
+          '<div class="card-block"><h3>Cómo se lee</h3>' +
+          '<p class="note">Equipo = assignment_group. Área = team del export. SLA incumplido = made_sla falso. ' +
+          'Cumplimiento = 1 − (cerrados fuera de SLA ÷ cerrados). Empresas fuera de LATAM se agrupan como Global. ' +
+          'Se ocultan filas Sin dato / total 0.</p></div>' +
+          '<div class="card-block"><h3>Prioridades</h3>' +
+          kpiHtml([
+            { label: 'P1', value: fmt(sum.p1) },
+            { label: 'P2', value: fmt(sum.p2) },
+            { label: 'P3', value: fmt(sum.p3) },
+            { label: 'Año', value: String(f.year || '') }
+          ]) + '</div>';
+      } else if (st.view === 'data') {
+        html = '<div class="card-block"><h3>Detalle por empresa</h3></div>' + companyAggTable(f.companies);
+      } else if (st.view === 'country') {
+        var byCo = countryAggFromCompanies(f.companies);
+        html = '<div class="card-block"><h3>Data por país</h3>' +
+          '<p class="note">Cumplimiento SLA: 1 − (cerrados fuera de SLA ÷ cerrados). Semáforo: &lt;80% rojo, 80–95% amarillo, ≥95% azul.</p></div>' +
+          namedAggTable(byCo, 'País') +
+          '<div class="card-block" style="margin-top:14px"><h3>Detalle por empresa</h3></div>' +
+          companyAggTable(f.companies);
+      } else if (st.view === 'team') {
+        html = '<div class="card-block"><h3>Cómo se lee</h3>' +
+          '<p class="note"><b>Equipo</b> = assignment_group. <b>Área</b> = team (Local IT, I&amp;O…). Solo filas con total &gt; 0.</p></div>' +
+          '<div class="card-block"><h3>Por área (team)</h3></div>' + namedAggTable(f.areas, 'Área') +
+          '<div class="card-block" style="margin-top:14px"><h3>Por equipo (assignment group)</h3></div>' +
+          namedAggTable(f.equipos, 'Equipo');
+      } else if (st.view === 'trend') {
+        html = '<div class="card-block"><h3>Tendencias mensuales YTD ' + esc(String(f.year || '')) + '</h3>' +
+          '<div class="chart-box"><canvas id="incTrendChart"></canvas></div></div>' +
+          '<div class="tw"><table><thead><tr><th>Mes</th><th>Incidentes</th></tr></thead><tbody>' +
+          (f.months || []).map(function (m) {
+            return '<tr><td>' + esc(m.label) + '</td><td>' + fmt(m.value) + '</td></tr>';
+          }).join('') + '</tbody></table></div>';
+      }
+      body.innerHTML = html;
+      if (st.view === 'trend' && typeof Chart !== 'undefined') {
+        var ctx = document.getElementById('incTrendChart');
+        if (ctx) {
+          st.chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: (f.months || []).map(function (m) { return m.label; }),
+              datasets: [{ label: 'Incidentes', data: (f.months || []).map(function (m) { return m.value; }), backgroundColor: '#04bbf1' }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+          });
+        }
+      }
+    }
+
+    function filteredOps(data, filters) {
+      return {
+        kpis: data.kpis || { created: 0, closed: 0, active: 0 },
+        statuses: (data.statuses || []).filter(function (r) { return r.total > 0; }),
+        equipos: (data.equipos || []).filter(function (r) {
+          if (filters.equipo && r.name !== filters.equipo) return false;
+          return r.total > 0;
+        }),
+        areas: (data.areas || []).filter(function (r) {
+          if (filters.area && r.name !== filters.area) return false;
+          return r.total > 0;
+        }),
+        countries: (data.countries || []).filter(function (r) {
+          if (filters.country && r.name !== filters.country) return false;
+          return r.total > 0 && r.name !== 'Sin dato';
+        }),
+        months: data.months || [],
+        year: data.year,
+        kind: data.kind
+      };
+    }
+
+    function renderOpsView(mod) {
+      var st = modules[mod];
+      if (!st.data) return;
+      var prefix = mod === 'request' ? 'rq' : 'ch';
+      var noun = mod === 'request' ? 'requests' : 'changes';
+      var f = filteredOps(st.data, st.filters);
+      destroyChart(mod);
+      var countries = uniqueSorted((st.data.countries || []).map(function (c) { return c.name; }));
+      var equipos = uniqueSorted((st.data.equipos || []).map(function (e) { return e.name; }));
+      var areas = uniqueSorted((st.data.areas || []).map(function (a) { return a.name; }));
+      document.getElementById(prefix + 'Filters').innerHTML =
+        filterSelectHtml(prefix + 'Country', 'País', countries, st.filters.country) +
+        filterSelectHtml(prefix + 'Equipo', 'Equipo', equipos, st.filters.equipo) +
+        filterSelectHtml(prefix + 'Area', 'Área', areas, st.filters.area);
+      document.getElementById(prefix + 'Country').onchange = function () { st.filters.country = this.value; renderOpsView(mod); };
+      document.getElementById(prefix + 'Equipo').onchange = function () { st.filters.equipo = this.value; renderOpsView(mod); };
+      document.getElementById(prefix + 'Area').onchange = function () { st.filters.area = this.value; renderOpsView(mod); };
+
+      var html = '';
+      if (st.view === 'general') {
+        html = kpiHtml([
+          { label: 'Created', value: fmt(f.kpis.created) },
+          { label: 'Closed', value: fmt(f.kpis.closed) },
+          { label: 'Active', value: fmt(f.kpis.active) },
+          { label: 'Año', value: String(f.year || '') }
+        ]) +
+          '<div class="card-block"><h3>Cómo se lee</h3>' +
+          '<p class="note">Misma estructura que Incidents. <b>Equipo</b> = assignment_group. <b>Área</b> = team. ' +
+          'Filtros País / Equipo / Área aplican a las tablas de detalle.</p></div>' +
+          '<div class="card-block"><h3>Por status</h3></div>' + simpleCountTable(f.statuses, 'Status');
+      } else if (st.view === 'data') {
+        html = '<div class="card-block"><h3>Por status</h3></div>' + simpleCountTable(f.statuses, 'Status') +
+          '<div class="card-block" style="margin-top:14px"><h3>Por equipo</h3></div>' + simpleCountTable(f.equipos, 'Equipo');
+      } else if (st.view === 'country') {
+        html = '<div class="card-block"><h3>Data por país</h3></div>' + simpleCountTable(f.countries, 'País');
+      } else if (st.view === 'team') {
+        html = '<div class="card-block"><h3>Por área (team)</h3></div>' + simpleCountTable(f.areas, 'Área') +
+          '<div class="card-block" style="margin-top:14px"><h3>Por equipo (assignment group)</h3></div>' +
+          simpleCountTable(f.equipos, 'Equipo');
+      } else if (st.view === 'trend') {
+        html = '<div class="card-block"><h3>Tendencias mensuales YTD ' + esc(String(f.year || '')) + '</h3>' +
+          '<div class="chart-box"><canvas id="' + prefix + 'TrendChart"></canvas></div></div>' +
+          '<div class="tw"><table><thead><tr><th>Mes</th><th>Created</th><th>Closed</th></tr></thead><tbody>' +
+          (f.months || []).map(function (m) {
+            return '<tr><td>' + esc(m.label) + '</td><td>' + fmt(m.created) + '</td><td>' + fmt(m.closed) + '</td></tr>';
+          }).join('') + '</tbody></table></div>';
+      }
+      document.getElementById(prefix + 'Body').innerHTML = html;
+      if (st.view === 'trend' && typeof Chart !== 'undefined') {
+        var ctx = document.getElementById(prefix + 'TrendChart');
+        if (ctx) {
+          st.chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+              labels: (f.months || []).map(function (m) { return m.label; }),
+              datasets: [
+                { label: 'Created', data: (f.months || []).map(function (m) { return m.created; }), borderColor: '#04bbf1', backgroundColor: 'rgba(4,187,241,.2)', tension: 0.25 },
+                { label: 'Closed', data: (f.months || []).map(function (m) { return m.closed; }), borderColor: '#4bb05b', backgroundColor: 'rgba(75,176,91,.15)', tension: 0.25 }
+              ]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+          });
+        }
+      }
+    }
+
+    function loadIncidents() {
+      var body = document.getElementById('incBody');
+      if (modules.incidents.data) { renderIncidentsView(); return; }
+      body.innerHTML = '<div class="loading">Cargando Incidents…</div>';
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function (d) {
+            modules.incidents.data = d || {};
+            document.getElementById('incUpdated').textContent = d && d.updated ? ('Data updated: ' + d.updated) : '';
+            renderIncidentsView();
+          })
+          .withFailureHandler(function (err) {
+            body.innerHTML = '<div class="card-block"><p class="note">No se pudo cargar Incidents: ' + esc(err && err.message ? err.message : err) + '</p></div>';
+          })
+          .getIncidentsTabData();
+      } else {
+        modules.incidents.data = {
+          year: new Date().getFullYear(), updated: 'local',
+          companies: [], areas: [], equipos: [], months: []
+        };
+        document.getElementById('incUpdated').textContent = 'Modo local — sin Sheet';
+        renderIncidentsView();
+      }
+    }
+
+    function loadOps(mod) {
+      var prefix = mod === 'request' ? 'rq' : 'ch';
+      var kind = mod === 'request' ? 'request' : 'change';
+      var body = document.getElementById(prefix + 'Body');
+      if (modules[mod].data) { renderOpsView(mod); return; }
+      body.innerHTML = '<div class="loading">Cargando ' + (mod === 'request' ? 'Request' : 'Changes') + '…</div>';
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function (d) {
+            modules[mod].data = d || {};
+            document.getElementById(prefix + 'Updated').textContent = d && d.updated ? ('Data updated: ' + d.updated) : '';
+            renderOpsView(mod);
+          })
+          .withFailureHandler(function (err) {
+            body.innerHTML = '<div class="card-block"><p class="note">No se pudo cargar: ' + esc(err && err.message ? err.message : err) + '</p></div>';
+          })
+          .getOpsTabData(kind);
+      } else {
+        modules[mod].data = {
+          kind: kind, year: new Date().getFullYear(), updated: 'local',
+          kpis: { created: 0, closed: 0, active: 0 },
+          statuses: [], equipos: [], areas: [], countries: [], months: []
+        };
+        document.getElementById(prefix + 'Updated').textContent = 'Modo local — sin Sheet';
+        renderOpsView(mod);
+      }
+    }
+
+    function switchModule(name) {
+      modules.current = name;
+      document.querySelectorAll('.app-nav button').forEach(function (btn) {
+        btn.classList.toggle('on', btn.getAttribute('data-module') === name);
+      });
+      document.querySelectorAll('.panel').forEach(function (p) {
+        p.classList.toggle('on', p.id === 'panel-' + name);
+      });
+      if (name === 'incidents') loadIncidents();
+      else if (name === 'request') loadOps('request');
+      else if (name === 'changes') loadOps('changes');
+    }
+
+    document.querySelectorAll('.app-nav button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        switchModule(btn.getAttribute('data-module'));
+      });
+    });
+    document.querySelectorAll('#incSubtabs button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        modules.incidents.view = btn.getAttribute('data-view');
+        document.querySelectorAll('#incSubtabs button').forEach(function (b) {
+          b.classList.toggle('on', b === btn);
+        });
+        renderIncidentsView();
+      });
+    });
+    document.querySelectorAll('#rqSubtabs button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        modules.request.view = btn.getAttribute('data-view');
+        document.querySelectorAll('#rqSubtabs button').forEach(function (b) {
+          b.classList.toggle('on', b === btn);
+        });
+        renderOpsView('request');
+      });
+    });
+    document.querySelectorAll('#chSubtabs button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        modules.changes.view = btn.getAttribute('data-view');
+        document.querySelectorAll('#chSubtabs button').forEach(function (b) {
+          b.classList.toggle('on', b === btn);
+        });
+        renderOpsView('changes');
+      });
     });
 
     applyChrome();

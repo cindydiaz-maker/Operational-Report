@@ -14,10 +14,11 @@ Memorias: [docs/APPS-SCRIPT.md](../docs/APPS-SCRIPT.md) · [docs/ARQUITECTURA.md
 ## Qué incluye este paquete
 
 - Sync ServiceNow → hojas `sn_incident`, `sn_sc_task`, `sn_change_request`, `sync_log`, `SLA_Resumen`
-- Web app Summary (`doGet` + `getSummaryData`)
-- Summary UI: cards Incidents / Changes / Requests + placeholders
-- Cybersecurity: comentario manual editable (se guarda en propiedad `SUMMARY_CYBER_COMMENT`)
-- Idioma ES/EN, tema light/dark (tokens Holcim), Tours, Guardar PDF, Exportar PowerPoint
+- Web app unificada (`doGet`): nav **Summary | Incidents | Request | Changes**
+- Summary UI: cards Incidents / Changes / Requests + Projects placeholder + Cybersecurity editable
+- Pestañas Incidents / Request / Changes: filtros País/Equipo/Área, subtabs General/Data/país/team/Tendencias (`getIncidentsTabData`, `getOpsTabData`)
+- Equipo = `assignment_group`; Área = team; sin filas Sin dato / total 0
+- Idioma ES/EN, tema light/dark (tokens Holcim), Tours, Guardar PDF, Exportar PowerPoint (Summary)
 
 ## Propiedades de script
 
@@ -46,6 +47,8 @@ Memorias: [docs/APPS-SCRIPT.md](../docs/APPS-SCRIPT.md) · [docs/ARQUITECTURA.md
 | `slaResumen()` | Recalcula `SLA_Resumen` |
 | `installSyncTrigger()` | Sync cada 2 h |
 | `testSummaryData()` | Prueba KPIs sin publicar |
+| `testIncidentsTabData()` | Prueba agregados Incidents |
+| `testOpsTabData()` | Prueba Request + Changes |
 | `doGet()` | Entrada de la web app |
 
 ## Summary — métricas

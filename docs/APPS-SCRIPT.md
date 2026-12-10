@@ -103,14 +103,14 @@ Al final del mismo `Code.gs`:
 
 ---
 
-## 3. `Index.html` — Summary
+## 3. `Index.html` — web app unificada
 
-- Cabecera estilo executive summary Holcim.
-- Rejilla 2×3:
-  - **Vivas:** Incidents, Changes, Requests  
-  - **Placeholder:** Projects, Cybersecurity, Core Systems  
+- Nav superior: **Summary | Incidents | Request | Changes**.
+- **Summary:** cabecera executive Holcim; cards Incidents / Changes / Requests; Projects placeholder; Cybersecurity con comentario editable (`saveCyberComment`). Sin card Core Systems.
+- Idioma ES/EN, tema light/dark, Tours, PDF/PPT en Summary.
+- **Incidents / Request / Changes:** filtros País / Equipo / Área; subtabs General, Data, Data por país, Data por team, Tendencias. Datos vía `getIncidentsTabData` / `getOpsTabData`.
 - Sin Apps Script (abrir el HTML solo) muestra ceros de maqueta.
-- Con web app: `google.script.run.getSummaryData()`.
+- Con web app: `google.script.run.getSummaryData()` (+ APIs de pestañas al navegar).
 
 ---
 

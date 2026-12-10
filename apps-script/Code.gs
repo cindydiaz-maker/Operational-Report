@@ -797,7 +797,8 @@ var MES_ES_ = ['January', 'February', 'March', 'April', 'May', 'June',
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('LA - Monthly Operations Report')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 /**
@@ -960,5 +961,230 @@ function summaryOps_(ss, sheetName, year) {
   });
 
   return { created: created, closed: closed, active: active };
+}
+
+// ==================== Tabs Incidents / Request / Changes ====================
+
+var GLOBAL_COMPANY_HINTS_ = [
+  'ecan', 'canada', 'corporate france', 'emea digital', 'filipinas', 'philippines',
+  'south asia', 'technology and services'
+];
+
+function companyCountry_(name) {
+  var n = String(name || '').toLowerCase();
+  if (!n) return 'Sin dato';
+  for (var i = 0; i < GLOBAL_COMPANY_HINTS_.length; i++) {
+    if (n.indexOf(GLOBAL_COMPANY_HINTS_[i]) !== -1) return 'Global';
+  }
+  var m = String(name).match(/^Holcim\s+(.+)$/i);
+  return m ? m[1] : String(name);
+}
+
+function priorityBucket_(priority) {
+  var p = String(priority || '').toUpperCase();
+  if (p.indexOf('P1') === 0 || p === '1' || p.indexOf('CRITICAL') >= 0) return 'P1';
+  if (p.indexOf('P2') === 0 || p === '2' || p.indexOf('HIGH') >= 0) return 'P2';
+  if (p.indexOf('P3') === 0 || p === '3' || p.indexOf('MODERATE') >= 0 || p.indexOf('MEDIUM') >= 0) return 'P3';
+  return 'P3';
+}
+
+function monthLabelEs_(m) {
+  return ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'][m - 1] || String(m);
+}
+
+function blankAgg_() {
+  return { p1: 0, p2: 0, p3: 0, closed: 0, slaOut: 0, total: 0 };
+}
+
+function bumpPriority_(agg, pr) {
+  if (pr === 'P1') agg.p1++;
+  else if (pr === 'P2') agg.p2++;
+  else agg.p3++;
+  agg.total = agg.p1 + agg.p2 + agg.p3;
+}
+
+/**
+ * Datos agregados para la pestaña Incidents (desde sn_incident).
+ * Equipo = assignment_group; Área = assignment_group_team (team).
+ */
+function getIncidentsTabData(year) {
+  var y = Number(year) || Number(Utilities.formatDate(new Date(), DASHBOARD_TZ_, 'yyyy'));
+  var ss = ssCfg_();
+  var data = sheetRows_(ss, 'sn_incident');
+  var h = data.headers;
+  var iOpen = col_(h, 'opened_at');
+  var iClosed = col_(h, 'closed_at');
+  var iMade = col_(h, 'made_sla');
+  var iCo = col_(h, 'company');
+  var iPr = col_(h, 'priority');
+  var iGrp = col_(h, 'assignment_group');
+  var iTeam = col_(h, 'assignment_group_team');
+  var iState = col_(h, 'state');
+
+  var byCo = {};
+  var byArea = {};
+  var byEquipo = {};
+  var byMonth = {};
+  var i;
+
+  for (i = 1; i <= 12; i++) byMonth[i] = 0;
+
+  data.rows.forEach(function (r) {
+    if (yearOf_(r[iOpen]) !== y) return;
+    var pr = priorityBucket_(r[iPr]);
+    var coName = String(r[iCo] || '').trim() || 'Sin dato';
+    if (coName === 'Sin dato') return; // ocultar filas sin empresa
+    var country = companyCountry_(coName);
+    if (country === 'Sin dato') return;
+
+    var co = byCo[coName] || (byCo[coName] = Object.assign({ name: coName, country: country }, blankAgg_()));
+    bumpPriority_(co, pr);
+    if (r[iClosed] !== '' && r[iClosed] !== null) {
+      co.closed++;
+      if (r[iMade] === false) co.slaOut++;
+      if (r[iOpen] instanceof Date) {
+        var m = Number(Utilities.formatDate(r[iOpen], DASHBOARD_TZ_, 'M'));
+        byMonth[m] = (byMonth[m] || 0) + 1;
+      }
+    } else if (r[iOpen] instanceof Date) {
+      var m2 = Number(Utilities.formatDate(r[iOpen], DASHBOARD_TZ_, 'M'));
+      byMonth[m2] = (byMonth[m2] || 0) + 1;
+    }
+
+    var areaName = String(r[iTeam] || '').trim() || 'Sin team';
+    var area = byArea[areaName] || (byArea[areaName] = Object.assign({ name: areaName }, blankAgg_()));
+    bumpPriority_(area, pr);
+    if (r[iClosed] !== '' && r[iClosed] !== null) {
+      area.closed++;
+      if (r[iMade] === false) area.slaOut++;
+    }
+
+    var eqName = String(r[iGrp] || '').trim() || 'Sin grupo';
+    var eq = byEquipo[eqName] || (byEquipo[eqName] = Object.assign({ name: eqName }, blankAgg_()));
+    bumpPriority_(eq, pr);
+    if (r[iClosed] !== '' && r[iClosed] !== null) {
+      eq.closed++;
+      if (r[iMade] === false) eq.slaOut++;
+    }
+  });
+
+  function toList(map) {
+    return Object.keys(map).map(function (k) { return map[k]; })
+      .filter(function (row) { return row.total > 0; })
+      .sort(function (a, b) { return b.total - a.total; });
+  }
+
+  var months = [];
+  for (i = 1; i <= 12; i++) {
+    if (byMonth[i]) months.push({ label: monthLabelEs_(i), value: byMonth[i] });
+  }
+
+  return {
+    year: y,
+    updated: lastSyncText_(ss),
+    companies: toList(byCo),
+    areas: toList(byArea),
+    equipos: toList(byEquipo),
+    months: months,
+  };
+}
+
+/**
+ * Datos para Request (sc_task) o Changes (change_request).
+ * @param {string} kind 'request' | 'change'
+ */
+function getOpsTabData(kind, year) {
+  var y = Number(year) || Number(Utilities.formatDate(new Date(), DASHBOARD_TZ_, 'yyyy'));
+  var sheet = kind === 'change' ? 'sn_change_request' : 'sn_sc_task';
+  var ss = ssCfg_();
+  var data = sheetRows_(ss, sheet);
+  var h = data.headers;
+  var iCreated = col_(h, 'sys_created_on');
+  var iOpened = col_(h, 'opened_at');
+  var iClosed = col_(h, 'closed_at');
+  var iState = col_(h, 'state');
+  var iGrp = col_(h, 'assignment_group');
+  var iTeam = col_(h, 'assignment_group_team');
+  var iCo = col_(h, kind === 'change' ? 'company' : 'requested_for_company');
+  if (iCo < 0) iCo = col_(h, 'company');
+
+  var byStatus = {};
+  var byEquipo = {};
+  var byArea = {};
+  var byCountry = {};
+  var byMonth = {};
+  var created = 0;
+  var closed = 0;
+  var active = 0;
+  var i;
+
+  for (i = 1; i <= 12; i++) byMonth[i] = { created: 0, closed: 0 };
+
+  data.rows.forEach(function (r) {
+    var when = iCreated >= 0 && r[iCreated] instanceof Date ? r[iCreated] : r[iOpened];
+    if (yearOf_(when) !== y) return;
+    created++;
+    var done = (iClosed >= 0 && r[iClosed] !== '' && r[iClosed] !== null) ||
+      (iState >= 0 && isClosedState_(r[iState]));
+    if (done) closed++;
+    else active++;
+
+    if (when instanceof Date) {
+      var m = Number(Utilities.formatDate(when, DASHBOARD_TZ_, 'M'));
+      byMonth[m].created++;
+      if (done) byMonth[m].closed++;
+    }
+
+    var st = String(r[iState] || 'Sin status').trim() || 'Sin status';
+    byStatus[st] = (byStatus[st] || 0) + 1;
+
+    var eq = String(r[iGrp] || '').trim() || 'Sin grupo';
+    byEquipo[eq] = (byEquipo[eq] || 0) + 1;
+
+    var area = String(r[iTeam] || '').trim() || 'Sin team';
+    byArea[area] = (byArea[area] || 0) + 1;
+
+    var co = iCo >= 0 ? String(r[iCo] || '').trim() : '';
+    var country = companyCountry_(co || 'Global');
+    if (country !== 'Sin dato') byCountry[country] = (byCountry[country] || 0) + 1;
+  });
+
+  function topMap(map) {
+    return Object.keys(map).map(function (k) { return { name: k, total: map[k] }; })
+      .filter(function (x) { return x.total > 0; })
+      .sort(function (a, b) { return b.total - a.total; });
+  }
+
+  var months = [];
+  for (i = 1; i <= 12; i++) {
+    if (byMonth[i].created || byMonth[i].closed) {
+      months.push({
+        label: monthLabelEs_(i),
+        created: byMonth[i].created,
+        closed: byMonth[i].closed,
+      });
+    }
+  }
+
+  return {
+    kind: kind === 'change' ? 'change' : 'request',
+    year: y,
+    updated: lastSyncText_(ss),
+    kpis: { created: created, closed: closed, active: active },
+    statuses: topMap(byStatus),
+    equipos: topMap(byEquipo),
+    areas: topMap(byArea),
+    countries: topMap(byCountry),
+    months: months,
+  };
+}
+
+function testIncidentsTabData() {
+  console.log(JSON.stringify(getIncidentsTabData()));
+}
+
+function testOpsTabData() {
+  console.log(JSON.stringify(getOpsTabData('request')));
+  console.log(JSON.stringify(getOpsTabData('change')));
 }
 
