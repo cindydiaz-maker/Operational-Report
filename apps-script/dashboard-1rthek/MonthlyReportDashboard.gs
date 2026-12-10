@@ -35,12 +35,12 @@ function teamDim(values) {
 }
 
 /**
- * Ajuste manual de SLA (decisión de la dueña, 17-nov-2026): incidentes con "Out of sla" en ServiceNow que el
- * informe oficial NO cuenta como incumplidos. Con esta lista Ene–Oct 2026 = 69; el Excel Jan–Nov 2026 apunta
- * a 85 fuera de SLA (si BigQuery coincide con el export). Se puede reemplazar con SLA_EXCLUDE (Vercel) o
+ * Ajuste manual de SLA (opcional). Por defecto vacío para alinear Out of SLA al Excel oficial
+ * Jan–Nov 2026 = 85 (Breached Yes). Los INC08425712 / INC08455108 / INC08555663 ya salen Breached No
+ * en ese Excel; no se restan. Se puede forzar una lista con SLA_EXCLUDE (Vercel) o
  * DASHBOARD_SLA_EXCLUDE (Apps Script): números separados por coma.
  */
-const DEFAULT_SLA_EXCLUDE = ['INC08425712', 'INC08455108', 'INC08555663'];
+const DEFAULT_SLA_EXCLUDE = [];
 const parseList = s => String(s || '').split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
 
 /**
@@ -570,7 +570,7 @@ function cfg_() {
     // Zona horaria del MES DE CIERRE. Decisión de la dueña (17-nov-2026): la misma del Excel oficial
     // (Pacific/Auckland), con la que los cerrados por mes coinciden. Se puede cambiar con DASHBOARD_CLOSED_TZ.
     ctz: p.getProperty('DASHBOARD_CLOSED_TZ') || 'Pacific/Auckland',
-    // Ajuste manual de SLA (ver DEFAULT_SLA_EXCLUDE). Propiedad vacía = sin ajustes.
+    // Ajuste manual de SLA. Sin propiedad → DEFAULT_SLA_EXCLUDE ([]). Propiedad vacía = sin exclusiones.
     slaExclude: p.getProperty('DASHBOARD_SLA_EXCLUDE') !== null ? T.parseList(p.getProperty('DASHBOARD_SLA_EXCLUDE')) : T.DEFAULT_SLA_EXCLUDE,
     firstYear: Number(p.getProperty('DASHBOARD_FIRST_YEAR')) || 2025,
     slaRule: ['out_of_sla', 'made_sla', 'breach_reason', 'either'].indexOf(rule) >= 0 ? rule : 'out_of_sla',

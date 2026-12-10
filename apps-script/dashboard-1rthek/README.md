@@ -6,6 +6,7 @@ Estos archivos son una copia pública del commit unificado (`a9fa80d`) para pega
 ## Incidents (Excel cruzado)
 - **Equipo** = `assignment_group`
 - **Área** = `team` (`assignment_group_team`; vacío → Sin team)
+- **Out of SLA:** sin exclusiones manuales (`DEFAULT_SLA_EXCLUDE = []`) para acercarse a **85** del Excel ene–nov 2026. Si en Script Properties existe `DASHBOARD_SLA_EXCLUDE` con los 3 INC viejos, bórrala o déjala vacía.
 
 ## Cómo pegar
 1. Abre el archivo **`MonthlyReportDashboard`** (o créalo) → borra todo → pega el contenido de `MonthlyReportDashboard.gs`.
