@@ -173,14 +173,14 @@ function buildIncidentPayload(rows, { year, today, prevYear = [], slaRule = 'out
   // Cerrados en el año (hasta el mes mostrado), por mes de cierre: totales mensuales y fuera de SLA oficiales.
   const closedInYear = x => x.r.closed && x.r.closed.slice(0, 4) === String(year) && +x.r.closed.slice(5, 7) <= lastMonth;
   const closedRecs = (closedRows ? closedRows.map(toRec) : recs).filter(closedInYear);
-  // Pestaña YTD y SLA (igual que el informe oficial): base = cerrados del mes (Closed + Cancelled) por mes de
-  // cierre; fuera de SLA = Out of sla SOLO en estado Closed (un cancelado nunca cuenta como incumplido).
-  const ytdRecs = closedRecs.filter(x => isClosedState(x.r.state) || isCancelledState(x.r.state));
+  // Pestaña YTD y SLA (alineado al informe SN): base = solo Closed por mes de cierre.
+  // Fuera de SLA = Out of sla en Closed (Cancelled no entra en YTD).
+  const ytdRecs = closedRecs.filter(x => isClosedState(x.r.state)); // YTD alineado a reporte SN: solo Closed (sin Cancelled)
   const outRecs = ytdRecs.filter(x => x.out); // x.out ya excluye cancelados
 
   // Año anterior, mismo periodo: cerrados (Closed) hasta el mismo mes y, si el año es el actual, el mismo día.
   const cutMD = year === ty ? today.slice(5, 10) : '12-31';
-  const prevRecs = (closedPrevRows || []).map(toRec).filter(x => (isClosedState(x.r.state) || isCancelledState(x.r.state)) && x.r.closed &&
+  const prevRecs = (closedPrevRows || []).map(toRec).filter(x => isClosedState(x.r.state) && x.r.closed &&
     x.r.closed.slice(0, 4) === String(year - 1) && +x.r.closed.slice(5, 7) <= lastMonth && x.r.closed.slice(5, 10) <= cutMD);
 
   // Empresa/país: solo año actual (no arrastrar opciones del año anterior con conteo 0) y sin etiquetas
