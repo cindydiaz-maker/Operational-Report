@@ -7,6 +7,7 @@ Estos archivos son una copia pública del commit unificado (`a9fa80d`) para pega
 - **Equipo** = `assignment_group`
 - **Área** = `team` (`assignment_group_team`; vacío → Sin team)
 - **Out of SLA:** sin exclusiones manuales (`DEFAULT_SLA_EXCLUDE = []`) para acercarse a **85** del Excel ene–nov 2026. Si en Script Properties existe `DASHBOARD_SLA_EXCLUDE` con los 3 INC viejos, bórrala o déjala vacía.
+- **Alcance del reporte SN** (`e63641c247dcd7106d82d2d8736d43b8`): solo incidentes que cumplen el OR de Local Support LA / Applications / LASER GRC / GIO (no MSP, no Cancelled, con toque LA). Sin columnas de Service Center en BigQuery, GIO usa la lista de grupos del Excel oficial; **`GIO-OPS-AD & IAM` queda fuera** salvo que el ticket tenga Service Center LA o “LATAM” en la descripción.
 
 ## Cómo pegar
 1. Abre el archivo **`MonthlyReportDashboard`** (o créalo) → borra todo → pega el contenido de `MonthlyReportDashboard.gs`.
