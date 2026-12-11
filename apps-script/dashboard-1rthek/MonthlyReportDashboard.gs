@@ -746,7 +746,8 @@ function years_(c) {
 }
 
 function incidentJson_(c, year, force) {
-  var key = 'mr:inc:' + year + ':' + c.ctz + ':' + c.slaExclude.join(',').length, hit = force ? null : cacheGet_(key);
+  // v3: YTD/CLS solo Closed (sin Cancelled). Subir versión invalida caché vieja en ScriptCache.
+  var key = 'mr:inc:v3:' + year + ':' + c.ctz + ':' + c.slaExclude.join(',').length, hit = force ? null : cacheGet_(key);
   if (hit) return hit;
   var t = tableFn_(c), cols = columns_(c, 'sn_incident');
   var rows = query_(c, S.incidentSql(t, cols), { tz: c.tz, ctz: c.ctz, y: year });
